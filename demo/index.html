@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=0,viewport-fit=cover">
+    <meta name="theme-color" content="#000000"><meta name="mobile-web-app-capable" content="yes">
+
+    <!--
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/pixi.js@7.x/dist/pixi.min.js"></script>
+    -->
+
+    <script src="/packages/controlwrap/dist/controlwrap.js"></script>
+    <script src="/packages/domgameui/dist/domgameui.js"></script>
+    <script src="/packages/ani-lib/dist/ani.js"></script>
+
+
+    <title>Document</title>
+    <style>
+        *{
+            box-sizing: border-box;
+        }
+        #main_ui{
+            position: absolute;
+            top: 0;
+            left: 0;
+            overflow: hidden;
+            width: 100vw;
+            height: 100vh;
+            /*
+            max-width: 1500px;
+            max-height: 1000px;
+            */
+
+            border: 1px solid red;
+            background: rgb(37, 59, 37);
+        }
+    </style>
+</head>
+<body>
+    <div id="main_ui"></div>
+    <script src="./testGame.js"></script>
+</body>
+</html>

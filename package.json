@@ -1,0 +1,54 @@
+{
+	"name": "domgameui",
+	"version": "2.0.1",
+	"description": "creating game user interfaces using standard DOM elements, with gamepads or keyboard",
+	"main": "./dist/domgameui.mjs",
+	"module": "./dist/domgameui.mjs",
+	"types": "./dist/domgameui.d.ts",
+	"exports": {
+		".": {
+			"types": "./dist/domgameui.d.ts",
+			"development": "./src/index.ts",
+			"import": "./dist/domgameui.mjs"
+		}
+	},
+	"scripts": {
+		"dev": "vite",
+		"build": "vite build",
+		"preview": "vite preview",
+		"clean": "rm -rf dist .turbo"
+	},
+	"keywords": [
+		"controller",
+		"gamepad",
+		"keyboard",
+		"multiplayer",
+		"dom",
+		"ui"
+	],
+	"author": "hocti",
+	"license": "MIT",
+	"repository": {
+		"type": "git",
+		"url": "https://github.com/Hocti/domgameui/"
+	},
+	"readme": "README.md",
+	"files": [
+		"./dist/",
+		"LICENSE",
+		"package.json",
+		"README.md"
+	],
+	"prettier": "@mono/configs/prettier.json",
+	"devDependencies": {
+		"@mono/configs": "workspace:*",
+		"@vitejs/plugin-basic-ssl": "latest",
+		"typescript": "latest",
+		"vite": "latest",
+		"vite-plugin-dts": "latest"
+	},
+	"dependencies": {
+		"controlwrap": "workspace:*",
+		"lit": "^3.3.2"
+	}
+}

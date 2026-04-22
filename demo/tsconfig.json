@@ -1,0 +1,15 @@
+{
+  "extends": "../../tsconfig.json",
+  "compilerOptions": {
+    "rootDir": "src",
+    "outDir": "dist",
+    
+    "experimentalDecorators": true,       /* Enables experimental support for ES7 decorators. */
+    "emitDecoratorMetadata": true, 
+    "useDefineForClassFields": false,
+
+    "paths": {
+      //"controlwrap": ["D:\\dev\\controlwrap"]
+    }
+  }
+}
