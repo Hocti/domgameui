@@ -2,9 +2,11 @@
 	"name": "domgameui",
 	"version": "2.0.1",
 	"description": "creating game user interfaces using standard DOM elements, with gamepads or keyboard",
+	"type": "module",
 	"main": "./dist/domgameui.mjs",
 	"module": "./dist/domgameui.mjs",
 	"types": "./dist/domgameui.d.ts",
+	"unpkg": "./dist/domgameui.iife.js",
 	"exports": {
 		".": {
 			"types": "./dist/domgameui.d.ts",
@@ -18,14 +20,7 @@
 		"preview": "vite preview",
 		"clean": "rm -rf dist .turbo"
 	},
-	"keywords": [
-		"controller",
-		"gamepad",
-		"keyboard",
-		"multiplayer",
-		"dom",
-		"ui"
-	],
+	"keywords": ["controller", "gamepad", "keyboard", "multiplayer", "dom", "ui"],
 	"author": "hocti",
 	"license": "MIT",
 	"repository": {
@@ -33,22 +28,22 @@
 		"url": "https://github.com/Hocti/domgameui/"
 	},
 	"readme": "README.md",
-	"files": [
-		"./dist/",
-		"LICENSE",
-		"package.json",
-		"README.md"
-	],
+	"files": ["./dist/", "LICENSE", "package.json", "README.md"],
 	"prettier": "@mono/configs/prettier.json",
+	"dependencies": {
+		"controlwrap": "workspace:^",
+		"lit": "^3.3.2"
+	},
 	"devDependencies": {
 		"@mono/configs": "workspace:*",
+		"@tailwindcss/vite": "^4",
 		"@vitejs/plugin-basic-ssl": "latest",
+		"ani-lib": "latest",
+		"i18next": "latest",
+		"lit-i18n": "latest",
+		"tailwindcss": "^4",
 		"typescript": "latest",
 		"vite": "latest",
 		"vite-plugin-dts": "latest"
-	},
-	"dependencies": {
-		"controlwrap": "workspace:*",
-		"lit": "^3.3.2"
 	}
 }
