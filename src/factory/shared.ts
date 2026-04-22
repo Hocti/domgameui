@@ -24,7 +24,7 @@ export function hitArea(opts: HitAreaOptions = {}): TemplateResult<1> {
 
 const cacheInstance = new Map<string, UIBase>();
 
-export function getSingletonUI<T extends UIBase & { new(): T }>(
+export function getSingletonUI<T extends UIBase>(
   classRef: (new () => T) & TagOwner
 ): T {
   const key = classRef.tag || classRef.name;

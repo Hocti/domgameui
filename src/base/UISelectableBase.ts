@@ -1,4 +1,3 @@
-import { PropertyValueMap } from 'lit';
 import { property } from 'lit/decorators.js';
 import { UIChildBase } from './UIChildBase';
 import { UIMaster } from '../core/UIMaster';
@@ -29,7 +28,7 @@ export abstract class UISelectableBase extends UIChildBase implements UISelectab
     this.addEventListener('touchstart', maybeActivate, { passive: true });
   }
 
-  protected update(changed: PropertyValueMap<unknown> | Map<PropertyKey, unknown>): void {
+  protected update(changed: Map<PropertyKey, unknown>): void {
     super.update(changed);
     if (changed.has('active') && this.active) {
       const ok = UIMaster.instance.setActiveComponent(this);

@@ -16,3 +16,10 @@
   border: 1px solid red;
   background: rgb(37, 59, 37);
 }
+
+demo-bg-1 {
+  background: linear-gradient(141deg, rgba(2,0,36,1) 0%, rgba(9,9,121,1) 35%, rgba(0,212,255,1) 100%);
+}
+demo-bg-2 {
+  /* dynamically animated by ani-lib */
+}
