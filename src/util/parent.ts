@@ -1,0 +1,42 @@
+import {
+  UIParent,
+  UIParentRoot,
+  UIChild,
+  isUIChild,
+  isUIParent,
+  isUIParentRoot,
+} from '../interface/UIInterface';
+
+export function getParent(self: HTMLElement): UIParent | undefined {
+  let p: HTMLElement | null = self.parentElement;
+  while (p) {
+    if (isUIParent(p)) return p as unknown as UIParent;
+    p = p.parentElement;
+  }
+  return undefined;
+}
+
+export function getRoot(self: HTMLElement): UIParentRoot | undefined {
+  let p = getParent(self);
+  while (p) {
+    if (isUIParentRoot(p)) return p as unknown as UIParentRoot;
+    p = (p as unknown as UIChild).getParent?.();
+  }
+  return undefined;
+}
+
+export function getUIChildren(obj: Element): UIChild[] {
+  const result: UIChild[] = [];
+  for (const child of Array.from(obj.children)) {
+    if (isUIChild(child)) result.push(child as unknown as UIChild);
+    else result.push(...getUIChildren(child));
+  }
+  return result;
+}
+
+export function setParentsCursorToMe(me: UIChild): void {
+  const parent = me.getParent();
+  if (!parent) return;
+  if (parent.cursorChild !== me) parent.setCursor(me, false);
+  if (isUIChild(parent)) setParentsCursorToMe(parent as unknown as UIChild);
+}
