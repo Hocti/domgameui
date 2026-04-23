@@ -1,7 +1,7 @@
 import { TemplateResult } from 'lit';
 import { Input, YES } from 'controlwrap';
 import { UISelectableBase } from '../../base/UISelectableBase';
-import { register, captureChildren, hitArea, HitAreaOptions } from '../shared';
+import { register, captureChildren, hitArea, withStyles, HitAreaOptions } from '../shared';
 import type { FactoryBaseConfig, ComponentStateCommon } from '../../types';
 
 export interface ButtonState extends ComponentStateCommon {}
@@ -40,13 +40,13 @@ export function createButton(cfg: ButtonConfig) {
     }
 
     render() {
-      return cfg.render({
+      return withStyles(cfg.styles, cfg.render({
         active: this.active,
         lock: this.lock,
         unselectable: this.unselectable,
         content: this._content,
         hitArea,
-      });
+      }));
     }
 
     firstUpdated(): void {

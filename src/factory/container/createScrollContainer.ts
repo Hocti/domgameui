@@ -4,7 +4,7 @@ import { Input, UDLRpressing } from 'controlwrap';
 import { UIParentBase } from '../../base/UIParentBase';
 import type { UIChild, UIParent, UIParentRoot } from '../../interface/UIInterface';
 import { getParent, getRoot, setParentsCursorToMe } from '../../util/parent';
-import { register, captureChildren } from '../shared';
+import { register, captureChildren, withStyles } from '../shared';
 import { clamp } from '../../util/misc';
 import type { FactoryBaseConfig } from '../../types';
 
@@ -61,7 +61,7 @@ export function createScrollContainer(cfg: ScrollContainerConfig) {
       const body = cfg.render
         ? cfg.render({ content: this._content })
         : html`${this._content}` as TemplateResult<1>;
-      return html`<div class="dgu-scroll-wrapper" style="height:100%;overflow-y:auto">${body}</div>`;
+      return withStyles(cfg.styles, html`<div class="dgu-scroll-wrapper" style="height:100%;overflow-y:auto">${body}</div>`);
     }
 
     captureInput(ip: Input): boolean {

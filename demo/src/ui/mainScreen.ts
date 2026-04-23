@@ -143,7 +143,23 @@ export default class MainScreen extends UIParentRootBase {
 
 	render() {
 		const hasSave = false;
-		return html` <video
+		return html` <style>
+				demo-main-screen p[name='press_start'] {
+					animation: blink 1s linear infinite;
+				}
+				@keyframes blink {
+					0% {
+						opacity: 0;
+					}
+					50% {
+						opacity: 1;
+					}
+					100% {
+						opacity: 0;
+					}
+				}
+			</style>
+			<video
 				name="opening"
 				src="https://raw.githubusercontent.com/bower-media-samples/big-buck-bunny-480p-5s/master/video.mp4"
 				muted

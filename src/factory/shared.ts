@@ -1,4 +1,5 @@
-import { html, TemplateResult } from 'lit';
+import { html, TemplateResult, unsafeCSS } from 'lit';
+import type { CSSResultGroup } from 'lit';
 import type { UIBase } from '../base/UIBase';
 
 interface TagOwner {
@@ -36,6 +37,18 @@ export function hitArea(opts: HitAreaOptions = {}): TemplateResult<1> {
 	const cls = opts.class ? `dgu-hit ${opts.class}` : 'dgu-hit';
 	const style = opts.style ?? '';
 	return html`<div class=${cls} style=${style}></div>`;
+}
+
+function flattenCSS(styles: CSSResultGroup): string {
+	if (Array.isArray(styles)) {
+		return (styles as CSSResultGroup[]).map(flattenCSS).join('\n');
+	}
+	return String(styles);
+}
+
+export function withStyles(styles: CSSResultGroup | undefined, content: TemplateResult<1>): TemplateResult<1> {
+	if (!styles) return content;
+	return html`<style>${unsafeCSS(flattenCSS(styles))}</style>${content}`;
 }
 
 const cacheInstance = new Map<string, UIBase>();

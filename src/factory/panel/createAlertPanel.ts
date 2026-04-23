@@ -2,7 +2,7 @@ import { TemplateResult } from 'lit';
 import { state } from 'lit/decorators.js';
 import { Input, YES, NO } from 'controlwrap';
 import { UIPanelBase } from '../../base/UIPanelBase';
-import { register } from '../shared';
+import { register, withStyles } from '../shared';
 import type { FactoryBaseConfig } from '../../types';
 
 export type AlertType = 'alert' | 'confirm' | 'input';
@@ -79,12 +79,12 @@ export function createAlertPanel(cfg: AlertPanelConfig) {
     };
 
     render() {
-      return cfg.render({
+      return withStyles(cfg.styles, cfg.render({
         type: this.alertType,
         title: this._title,
         body: this._body,
         buttons: { onYes: this._onYes, onNo: this._onNo, onCancel: this._cancel, withCancel: this.withCancel },
-      });
+      }));
     }
 
     captureInput(ip: Input): boolean {

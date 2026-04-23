@@ -4,7 +4,7 @@ import { Input, LR, L1R1 } from 'controlwrap';
 import { UIParentBase } from '../../base/UIParentBase';
 import type { UIChild, UIParent, UIParentRoot } from '../../interface/UIInterface';
 import { getParent, getRoot, setParentsCursorToMe } from '../../util/parent';
-import { register } from '../shared';
+import { register, withStyles } from '../shared';
 import type { FactoryBaseConfig } from '../../types';
 
 export type TabSwitchType = 'shoulder' | 'arrow' | 'none';
@@ -64,14 +64,14 @@ export function createTabContainer(cfg: TabContainerConfig) {
     prevTab = (): void => this.switchTab(this.currentTabIndex - 1);
 
     render() {
-      return cfg.render({
+      return withStyles(cfg.styles, cfg.render({
         currentTabIndex: this.currentTabIndex,
         tabs: this.tabs,
         switchTab: this.switchTab,
         nextTab: this.nextTab,
         prevTab: this.prevTab,
         content: this._content,
-      });
+      }));
     }
 
     updated(changed: Map<PropertyKey, unknown>): void {

@@ -2,7 +2,7 @@ import { TemplateResult } from 'lit';
 import { property } from 'lit/decorators.js';
 import { Input, LR, UDLRpressing } from 'controlwrap';
 import { UISelectableBase } from '../../base/UISelectableBase';
-import { register, captureChildren, hitArea, HitAreaOptions } from '../shared';
+import { register, captureChildren, hitArea, withStyles, HitAreaOptions } from '../shared';
 import { clamp } from '../../util/misc';
 import type { FactoryBaseConfig, ComponentStateCommon } from '../../types';
 
@@ -44,11 +44,11 @@ export function createRangeSlider(cfg: RangeSliderConfig) {
     }
 
     render() {
-      return cfg.render({
+      return withStyles(cfg.styles, cfg.render({
         active: this.active, lock: this.lock, unselectable: this.unselectable,
         value: this.value, min: this.min, max: this.max, each: this.each,
         content: this._content, hitArea,
-      });
+      }));
     }
 
     updated(changed: Map<PropertyKey, unknown>): void {

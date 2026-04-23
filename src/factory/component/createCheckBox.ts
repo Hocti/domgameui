@@ -2,7 +2,7 @@ import { TemplateResult } from 'lit';
 import { property } from 'lit/decorators.js';
 import { Input, YES } from 'controlwrap';
 import { UISelectableBase } from '../../base/UISelectableBase';
-import { register, captureChildren, hitArea, HitAreaOptions } from '../shared';
+import { register, captureChildren, hitArea, withStyles, HitAreaOptions } from '../shared';
 import type { FactoryBaseConfig, ComponentStateCommon } from '../../types';
 
 export interface CheckBoxState extends ComponentStateCommon { value: boolean; }
@@ -29,10 +29,10 @@ export function createCheckBox(cfg: CheckBoxConfig) {
     }
 
     render() {
-      return cfg.render({
+      return withStyles(cfg.styles, cfg.render({
         active: this.active, lock: this.lock, unselectable: this.unselectable,
         value: this.value, content: this._content, hitArea,
-      });
+      }));
     }
 
     firstUpdated(): void {

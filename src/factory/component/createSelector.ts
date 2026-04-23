@@ -2,7 +2,7 @@ import { TemplateResult } from 'lit';
 import { property } from 'lit/decorators.js';
 import { Input, LR, YES } from 'controlwrap';
 import { UISelectableBase } from '../../base/UISelectableBase';
-import { register, captureChildren, hitArea, HitAreaOptions } from '../shared';
+import { register, captureChildren, hitArea, withStyles, HitAreaOptions } from '../shared';
 import type { FactoryBaseConfig, ComponentStateCommon } from '../../types';
 
 export interface SelectorState extends ComponentStateCommon {
@@ -50,10 +50,10 @@ export function createSelector(cfg: SelectorConfig) {
     }
 
     render() {
-      return cfg.render({
+      return withStyles(cfg.styles, cfg.render({
         active: this.active, lock: this.lock, unselectable: this.unselectable,
         value: this.value, options: this.optionArray, content: this._content, hitArea,
-      });
+      }));
     }
 
     updated(changed: Map<PropertyKey, unknown>): void {
