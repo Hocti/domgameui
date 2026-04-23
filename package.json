@@ -9,7 +9,10 @@
 		".": {
 			"types": "./dist/domgameui.d.ts",
 			"development": "./src/index.ts",
-			"import": "./dist/domgameui.mjs"
+			"import": {
+				"development": "./src/index.ts",
+				"default": "./dist/domgameui.mjs"
+			}
 		}
 	},
 	"scripts": {

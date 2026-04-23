@@ -13,7 +13,7 @@ export interface RangeSliderState extends ComponentStateCommon {
   each: number;
 }
 export interface RangeSliderRenderCtx extends RangeSliderState {
-  content: Node[];
+  content: DocumentFragment;
   hitArea: (opts?: HitAreaOptions) => TemplateResult<1>;
 }
 export interface RangeSliderConfig extends FactoryBaseConfig<RangeSliderState> {
@@ -29,7 +29,7 @@ export function createRangeSlider(cfg: RangeSliderConfig) {
     @property({ type: Number }) max: number = 100;
     @property({ type: Number }) each: number = 1;
 
-    private _content: Node[] = [];
+    private _content: DocumentFragment = document.createDocumentFragment();
     private _captured = false;
 
     connectedCallback(): void {

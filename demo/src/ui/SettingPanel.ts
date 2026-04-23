@@ -1,8 +1,7 @@
 import { html } from 'lit';
 import { query } from 'lit/decorators.js';
 import i18next from 'i18next';
-//import { translate as t } from 'lit-i18n';
-const t = (s: string) => s.toLocaleUpperCase();
+import { translate as t } from 'lit-i18n';
 import { unsafeHTML } from 'lit/directives/unsafe-html.js';
 import ani from 'ani-lib';
 

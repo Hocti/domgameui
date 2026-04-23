@@ -10,7 +10,7 @@ export interface SelectorState extends ComponentStateCommon {
   options: string[];
 }
 export interface SelectorRenderCtx extends SelectorState {
-  content: Node[];
+  content: DocumentFragment;
   hitArea: (opts?: HitAreaOptions) => TemplateResult<1>;
 }
 export interface SelectorConfig extends FactoryBaseConfig<SelectorState> {
@@ -23,7 +23,7 @@ export function createSelector(cfg: SelectorConfig) {
     @property({ type: String }) value: string = '';
     optionArray: string[] = [];
 
-    private _content: Node[] = [];
+    private _content: DocumentFragment = document.createDocumentFragment();
     private _captured = false;
 
     connectedCallback(): void {

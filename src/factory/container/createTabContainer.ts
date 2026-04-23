@@ -18,7 +18,7 @@ export interface TabContainerRenderCtx extends TabContainerState {
   switchTab: (id: number) => void;
   nextTab: () => void;
   prevTab: () => void;
-  content: Node[];
+  content: DocumentFragment;
 }
 
 export interface TabContainerConfig extends FactoryBaseConfig<TabContainerState> {
@@ -34,7 +34,7 @@ export function createTabContainer(cfg: TabContainerConfig) {
 
     @state() private currentTabIndex: number = 0;
     tabs: Element[] = [];
-    private _content: Node[] = [];
+    private _content: DocumentFragment = document.createDocumentFragment();
     private _captured = false;
 
     getParent() { return getParent(this); }
@@ -45,7 +45,10 @@ export function createTabContainer(cfg: TabContainerConfig) {
       super.connectedCallback();
       if (!this._captured) {
         this.tabs = Array.from(this.children);
-        this._content = Array.from(this.childNodes);
+        // See captureChildren in shared.ts: park in a live DocumentFragment so
+        // async directives inside tabs (e.g. lit-i18n) can still commit, and
+        // lit-html takes the single-node _commitNode path on ${content}.
+        while (this.firstChild) this._content.appendChild(this.firstChild);
         this._captured = true;
       }
       cfg.mounted?.(this);

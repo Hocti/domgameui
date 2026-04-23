@@ -9,7 +9,7 @@ import { clamp } from '../../util/misc';
 import type { FactoryBaseConfig } from '../../types';
 
 export interface ScrollContainerConfig extends FactoryBaseConfig<{ scrollTop: number }> {
-  render?: (ctx: { content: Node[] }) => TemplateResult<1>;
+  render?: (ctx: { content: DocumentFragment }) => TemplateResult<1>;
   scrollFloat?: boolean;
   scrollDisplayBlock?: number;
 }
@@ -26,7 +26,7 @@ export function createScrollContainer(cfg: ScrollContainerConfig) {
 
     @query('.dgu-scroll-wrapper') wrapper!: HTMLElement;
 
-    private _content: Node[] = [];
+    private _content: DocumentFragment = document.createDocumentFragment();
     private _captured = false;
 
     getParent() { return getParent(this); }

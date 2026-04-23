@@ -100,9 +100,9 @@ const main_ui = document.getElementById('main_ui') as HTMLDivElement;
 const uim = UIMaster.create(main_ui);
 
 const etf = () => {
+	window.requestAnimationFrame(etf);
 	const Inputs = ControlWrap.getInstance().update();
 	uim.frameUpdate(Inputs);
-	window.requestAnimationFrame(etf);
 };
 etf();
 

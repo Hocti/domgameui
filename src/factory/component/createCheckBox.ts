@@ -7,7 +7,7 @@ import type { FactoryBaseConfig, ComponentStateCommon } from '../../types';
 
 export interface CheckBoxState extends ComponentStateCommon { value: boolean; }
 export interface CheckBoxRenderCtx extends CheckBoxState {
-  content: Node[];
+  content: DocumentFragment;
   hitArea: (opts?: HitAreaOptions) => TemplateResult<1>;
 }
 export interface CheckBoxConfig extends FactoryBaseConfig<CheckBoxState> {
@@ -19,7 +19,7 @@ export function createCheckBox(cfg: CheckBoxConfig) {
     static readonly tag = cfg.tag;
     @property({ type: Boolean, reflect: true }) value: boolean = false;
 
-    private _content: Node[] = [];
+    private _content: DocumentFragment = document.createDocumentFragment();
     private _captured = false;
 
     connectedCallback(): void {

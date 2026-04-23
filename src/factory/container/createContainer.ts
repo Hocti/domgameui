@@ -7,13 +7,13 @@ import type { FactoryBaseConfig } from '../../types';
 
 export interface ContainerConfig
   extends FactoryBaseConfig<{}> {
-  render?: (ctx: { content: Node[] }) => TemplateResult<1>;
+  render?: (ctx: { content: DocumentFragment }) => TemplateResult<1>;
 }
 
 export function createContainer(cfg: ContainerConfig) {
   class Container extends UIParentBase implements UIChild {
     static readonly tag = cfg.tag;
-    private _content: Node[] = [];
+    private _content: DocumentFragment = document.createDocumentFragment();
     private _captured = false;
 
     getParent(): UIParent | undefined { return getParent(this); }

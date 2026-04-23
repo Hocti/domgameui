@@ -9,8 +9,8 @@ export type AlertType = 'alert' | 'confirm' | 'input';
 
 export interface AlertPanelRenderCtx {
   type: AlertType;
-  title: Node[];
-  body: Node[];
+  title: DocumentFragment;
+  body: DocumentFragment;
   buttons: {
     onYes: () => void;
     onNo: () => void;
@@ -30,18 +30,24 @@ export function createAlertPanel(cfg: AlertPanelConfig) {
     @state() alertType: AlertType = 'alert';
     @state() withCancel: boolean = false;
 
-    private _title: Node[] = [];
-    private _body: Node[] = [];
+    private _title: DocumentFragment = document.createDocumentFragment();
+    private _body: DocumentFragment = document.createDocumentFragment();
     private _captured = false;
 
     connectedCallback(): void {
       super.connectedCallback();
       if (!this._captured) {
+        // Same rationale as captureChildren in shared.ts: park nodes in a live
+        // DocumentFragment (returned by reference, not snapshot-copied) so any
+        // pending async directives (e.g. lit-i18n) can still setValue on their
+        // marker nodes, and lit-html's ${this._title} / ${this._body} commits
+        // via _commitNode instead of _commitIterable.
         const titleEl = this.querySelector('[slot="title"]');
-        this._title = titleEl ? Array.from(titleEl.childNodes) : [];
-        titleEl?.remove();
-        this._body = Array.from(this.childNodes);
-        this.replaceChildren();
+        if (titleEl) {
+          while (titleEl.firstChild) this._title.appendChild(titleEl.firstChild);
+          titleEl.remove();
+        }
+        while (this.firstChild) this._body.appendChild(this.firstChild);
         this._captured = true;
       }
       cfg.mounted?.(this);

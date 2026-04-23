@@ -1,11 +1,10 @@
 import { html } from 'lit';
-import { state, query } from 'lit/decorators.js';
+import { state, query, queryAsync } from 'lit/decorators.js';
 import { InputGroup, InputSource, ControlWrap, PAUSE, tap, UIButtonOptional } from 'controlwrap';
 import { UIParentRootBase, UIMaster, AlertPanel, anyPress, anyPlayerPress, getSingletonUI, register } from 'domgameui';
 import ani from 'ani-lib';
 import i18next from 'i18next';
-//import { translate as t } from 'lit-i18n';
-const t = (s: string) => s.toLocaleUpperCase();
+import { translate as t } from 'lit-i18n';
 
 import SettingPanel from './SettingPanel.js';
 import { BG1, BG2 } from './bgs.js';
@@ -18,6 +17,12 @@ export default class MainScreen extends UIParentRootBase {
 
 	@state() phase: number = 0;
 	@query(`video[name='opening']`) vdo!: HTMLVideoElement;
+
+	@queryAsync(`dgu-layer[name='logos']>img[name=logo1]`)
+	logo1!: Promise<HTMLImageElement>;
+
+	@query(`dgu-layer[name='logos']>img[name=logo2]`)
+	logo2!: HTMLImageElement;
 
 	constructor() {
 		super();
@@ -72,6 +77,44 @@ export default class MainScreen extends UIParentRootBase {
 
 	updated(changed: Map<PropertyKey, unknown>): void {
 		super.updated(changed);
+		if (this.phase === 0) {
+			console.log('updated phase 0 ', this.logo1, this.logo2);
+			this.logo1.then((img1) => {
+				console.log('updated phase 0 then', img1, this.logo2);
+				const img2 = this.logo2;
+				if (!img1 || !img2) return;
+				this.phase0logoState = 1;
+				if (this.phase0Animate) {
+					this.phase0Animate.stop();
+				}
+				this.phase0Animate = ani
+					.start(img1)
+					.hide()
+					.now.delay(400)
+					.fadeIn()
+					.delay(2000)
+					.fadeOut()
+					.do(() => {
+						a2.resume();
+						this.phase0Animate = a2;
+						this.phase0logoState = 2;
+					});
+				const a2 = ani
+					.start(img2)
+					.hide()
+					.now.pause()
+					.fadeIn()
+					.delay(2000)
+					.fadeOut()
+					.do(() => {
+						this.phase = 1;
+					});
+			});
+		} else {
+			if (this.phase0Animate) {
+				this.phase0Animate.stop();
+			}
+		}
 
 		if (this.phase === 1 && this.vdo) {
 			this.vdo.currentTime = 0;
@@ -125,7 +168,7 @@ export default class MainScreen extends UIParentRootBase {
 			${this.phase >= 2
 				? html` <dgu-layer name="mainTitle" class="text-white">
 						<div class="absolute left-1/2 top-[10%] -translate-x-1/2">
-							<h1 name="title" class="text-4xl">Title!</h1>
+							<h1 name="title" class="text-4xl">Title!${this.phase}</h1>
 							<p>press any key to start</p>
 						</div>
 						${this.phase === 3
@@ -168,6 +211,7 @@ export default class MainScreen extends UIParentRootBase {
 	protected mainlistCall = (e: CustomEvent) => {
 		switch (e.detail.name) {
 			case 'new_game':
+				break;
 				AlertPanel.confirm(
 					html` <span slot="title">new ${t('game')}~~</span>
 						<span>asdasdasd</span>`,
@@ -185,6 +229,12 @@ export default class MainScreen extends UIParentRootBase {
 	};
 
 	captureAllInput(ips: InputGroup): boolean {
+		if (this.phase == 0) {
+			if (this.phase0logoState > 0 && anyPress(ips)) {
+				this.phase0Animate!.speedup().now;
+				this.phase0Animate!.skipDelay = true;
+			}
+		}
 		if (this.phase > 0 && this.phase <= 2) {
 			let playerID = anyPlayerPress(ips);
 			if (playerID === -1 && anyPress(ips)) playerID = 0;

@@ -36,8 +36,27 @@ export function getSingletonUI<T extends UIBase>(
   return instance;
 }
 
-export function captureChildren(el: HTMLElement): Node[] {
-  const nodes = Array.from(el.childNodes);
-  el.replaceChildren();
-  return nodes;
+export function captureChildren(el: HTMLElement): DocumentFragment {
+  // Move children into a DocumentFragment (returned live, not as a snapshot
+  // array). Two reasons this matters:
+  //   1) parentNode stays non-null for every captured node, so any pending Lit
+  //      ChildPart inside the captured content — including async directives
+  //      like lit-i18n's translate — can still commit values without hitting
+  //      "This ChildPart has no parentNode…".
+  //   2) An async directive whose render() schedules setValue on a microtask
+  //      may commit AFTER this function runs but BEFORE the factory re-inserts
+  //      the content via ${content}. A `Node[]` snapshot taken at capture time
+  //      would miss those newly-appended nodes (e.g. the text node produced by
+  //      lit-i18n), leaving them orphaned in the fragment. Returning the
+  //      fragment itself means `_commitNode(fragment)` atomically moves the
+  //      children as they are at commit time, keeping each ChildPart's marker
+  //      adjacent to its committed value.
+  // Passing a DocumentFragment (nodeType 11) into ${content} also keeps the
+  // factory's ChildPart on the `_commitNode` path, avoiding the itemPart
+  // markers that `_commitIterable` would inject around each child — those
+  // extra markers break the implicit boundary of any inner ChildPart whose
+  // `_$endNode` is null (i.e. the common `<el>${directive}</el>` shape).
+  const frag = document.createDocumentFragment();
+  while (el.firstChild) frag.appendChild(el.firstChild);
+  return frag;
 }

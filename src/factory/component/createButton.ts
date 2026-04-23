@@ -6,7 +6,7 @@ import type { FactoryBaseConfig, ComponentStateCommon } from '../../types';
 
 export interface ButtonState extends ComponentStateCommon {}
 export interface ButtonRenderCtx extends ButtonState {
-  content: Node[];
+  content: DocumentFragment;
   hitArea: (opts?: HitAreaOptions) => TemplateResult<1>;
 }
 
@@ -19,7 +19,7 @@ export function createButton(cfg: ButtonConfig) {
   class Btn extends UISelectableBase {
     static readonly tag = cfg.tag;
 
-    private _content: Node[] = [];
+    private _content: DocumentFragment = document.createDocumentFragment();
     private _captured = false;
 
     connectedCallback(): void {
