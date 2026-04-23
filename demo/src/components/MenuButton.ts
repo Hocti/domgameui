@@ -2,19 +2,33 @@ import { html } from 'lit';
 import { createButton } from 'domgameui';
 import ani from 'ani-lib';
 
+const charsInitialized = new WeakSet<HTMLElement>();
+
 export const MenuButton = createButton({
 	tag: 'demo-menu-button',
-	render: ({ content, hitArea }) =>
-		html` <div class="relative w-fit h-fit">
+	render: ({ content, hitArea, active, lock, unselectable }) => {
+		const outerCls = [
+			'relative w-fit h-fit',
+			lock ? 'opacity-50' : '',
+			unselectable ? 'opacity-20' : '',
+		].filter(Boolean).join(' ');
+		return html`<div class="${outerCls}">
 			<div class="hidden">${content}</div>
-			<div class="selecting absolute inset-0 hidden data-[active=true]:block bg-brand"></div>
+			<div class="selecting absolute inset-0 ${active ? 'block bg-brand' : 'hidden'}"></div>
 			<div class="chars"></div>
-			${hitArea()}
-		</div>`,
-	mounted: (el: HTMLElement) => {
-		extractChars(el);
+			${hitArea({ class: unselectable ? 'cursor-not-allowed' : 'cursor-pointer' })}
+		</div>`;
 	},
-	updated: (el: HTMLElement, changed: Map<PropertyKey, unknown>, state: { active: boolean }) => {
+	updated: (el: HTMLElement, changed: Set<string>, state: { active: boolean }) => {
+		if (!charsInitialized.has(el)) {
+			charsInitialized.add(el);
+			extractChars(el);
+			const hiddenDiv = el.querySelector('.hidden');
+			if (hiddenDiv) {
+				const obs = new MutationObserver(() => extractChars(el));
+				obs.observe(hiddenDiv, { subtree: true, characterData: true, childList: true });
+			}
+		}
 		if (changed.has('active') && state.active) animateChars(el);
 	},
 	onPress: (el: HTMLElement) => {
@@ -36,7 +50,7 @@ function extractChars(el: HTMLElement) {
 	for (const ch of txt) {
 		const span = document.createElement('span');
 		span.className = 'inline-block';
-		span.textContent = ch.replace(' ', ' ');
+		span.textContent = ch === ' ' ? ' ' : ch;
 		charsDiv.appendChild(span);
 	}
 }

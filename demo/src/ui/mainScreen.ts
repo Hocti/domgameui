@@ -169,7 +169,7 @@ export default class MainScreen extends UIParentRootBase {
 				? html` <dgu-layer name="mainTitle" class="text-white">
 						<div class="absolute left-1/2 top-[10%] -translate-x-1/2">
 							<h1 name="title" class="text-4xl">Title!${this.phase}</h1>
-							<p>press any key to start</p>
+							<p name="press_start">${t('press2start')}</p>
 						</div>
 						${this.phase === 3
 							? html` <demo-menu-list

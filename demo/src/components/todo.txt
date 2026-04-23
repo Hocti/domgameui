@@ -3,12 +3,12 @@ factory不能放style入去?
 
 call alert panel失敗
 
-querySelector等dom操作全失敗
+    querySelector等dom操作全失敗
 
 
 
 
-opening ani有問題
+    opening ani有問題
 
-似乎keyboard gamepad的input都傳不到入去
-只入到system input
+    似乎keyboard gamepad的input都傳不到入去
+    只入到system input
