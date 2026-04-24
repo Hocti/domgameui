@@ -1,4 +1,4 @@
-import { html } from 'lit';
+import { html, css } from 'lit';
 import { state, query, queryAsync } from 'lit/decorators.js';
 import { InputGroup, InputSource, ControlWrap, PAUSE, tap, UIButtonOptional } from 'controlwrap';
 import { UIParentRootBase, UIMaster, AlertPanel, anyPress, anyPlayerPress, getSingletonUI, register } from 'domgameui';
@@ -23,6 +23,14 @@ export default class MainScreen extends UIParentRootBase {
 
 	@query(`dgu-layer[name='logos']>img[name=logo2]`)
 	logo2!: HTMLImageElement;
+
+	static styles = css`
+		demo-menu-button {
+			font-size: 2rem;
+			height: 3rem;
+			padding: 0.5rem;
+		}
+	`;
 
 	constructor() {
 		super();
@@ -227,7 +235,6 @@ export default class MainScreen extends UIParentRootBase {
 	protected mainlistCall = (e: CustomEvent) => {
 		switch (e.detail.name) {
 			case 'new_game':
-				break;
 				AlertPanel.confirm(
 					html` <span slot="title">new ${t('game')}~~</span>
 						<span>asdasdasd</span>`,

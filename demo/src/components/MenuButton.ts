@@ -7,16 +7,13 @@ const charsInitialized = new WeakSet<HTMLElement>();
 export const MenuButton = createButton({
 	tag: 'demo-menu-button',
 	render: ({ content, hitArea, active, lock, unselectable }) => {
-		const outerCls = [
-			'relative w-fit h-fit',
-			lock ? 'opacity-50' : '',
-			unselectable ? 'opacity-20' : '',
-		].filter(Boolean).join(' ');
+		const outerCls = ['relative w-fit h-fit', lock ? 'opacity-50' : '', unselectable ? 'opacity-20' : '']
+			.filter(Boolean)
+			.join(' ');
 		return html`<div class="${outerCls}">
 			<div class="hidden">${content}</div>
 			<div class="selecting absolute inset-0 ${active ? 'block bg-brand' : 'hidden'}"></div>
 			<div class="chars"></div>
-			${hitArea({ class: unselectable ? 'cursor-not-allowed' : 'cursor-pointer' })}
 		</div>`;
 	},
 	updated: (el: HTMLElement, changed: Set<string>, state: { active: boolean }) => {

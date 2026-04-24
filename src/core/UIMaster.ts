@@ -11,6 +11,7 @@ import {
 } from '../interface/UIInterface';
 import { deepEqual, removeElementWithIndex } from '../util/misc';
 import { html, render } from 'lit';
+import './base.css';
 import './RootScreen';
 import './Layer';
 

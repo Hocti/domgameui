@@ -1,5 +1,38 @@
 import { LitElement, html, TemplateResult } from 'lit';
+import type { CSSResultGroup } from 'lit';
 import type { UI } from '../interface/UIInterface';
+
+const _classStylesCache = new WeakMap<object, string>();
+const _injectedStyles = new WeakSet<object>();
+
+function flattenCSSGroup(styles: CSSResultGroup): string {
+	if (Array.isArray(styles)) {
+		return (styles as CSSResultGroup[]).map(flattenCSSGroup).join('\n');
+	}
+	return String(styles);
+}
+
+export function collectClassStyles(ctor: object, tag: string): string {
+	if (_classStylesCache.has(ctor)) return _classStylesCache.get(ctor)!;
+	const parts: string[] = [];
+	let proto = ctor;
+	while (proto && proto !== LitElement) {
+		if (Object.prototype.hasOwnProperty.call(proto, 'styles')) {
+			const s = (proto as { styles?: CSSResultGroup }).styles;
+			if (s) parts.unshift(flattenCSSGroup(s));
+		}
+		proto = Object.getPrototypeOf(proto) as object;
+	}
+	const raw = parts.join('\n');
+	const resolved = raw
+		? raw
+				.replace(/::slotted\(([^)]*)\)/g, '$1')
+				.replace(/:host\(([^)]*)\)/g, `${tag}$1`)
+				.replace(/:host(?!\()/g, tag)
+		: '';
+	_classStylesCache.set(ctor, resolved);
+	return resolved;
+}
 
 export abstract class UIBase extends LitElement implements UI {
 	static suspendOnExit: boolean = false;
@@ -18,6 +51,21 @@ export abstract class UIBase extends LitElement implements UI {
 
 	render() {
 		return this.renderWrap(this.renderCore());
+	}
+
+	connectedCallback() {
+		super.connectedCallback();
+		const ctor = this.constructor;
+		if (!_injectedStyles.has(ctor)) {
+			_injectedStyles.add(ctor);
+			const tag = (ctor as { tag?: string }).tag ?? this.localName;
+			const css = collectClassStyles(ctor, tag);
+			if (css) {
+				const style = document.createElement('style');
+				style.textContent = css;
+				document.head.appendChild(style);
+			}
+		}
 	}
 
 	constructor() {

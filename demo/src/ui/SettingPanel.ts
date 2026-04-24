@@ -134,65 +134,63 @@ export default class SettingPanel extends UIPanelBase {
 		let h200 = '';
 		for (let i = 1; i <= 200; i++) h200 += `<p>text${i}</p>`;
 
-		return html` <div class="w-[80%] h-[80%] bg-white/50 p-12 rounded-xl border-2 border-yellow-500">
-			<demo-tab-setting>
-				<demo-game-tab title=${t('game')}>
-					<p>${t('game')} content~~</p>
-					<demo-hori-selector
-						title="difficulty"
-						options="easy,normal,hard,very hard"
-						value="hard"
-					></demo-hori-selector>
+		return html` <demo-tab-setting>
+			<demo-game-tab title=${t('game')}>
+				<p>${t('game')} content~~</p>
+				<demo-hori-selector
+					title="difficulty"
+					options="easy,normal,hard,very hard"
+					value="hard"
+				></demo-hori-selector>
+				<demo-hori-selector title="language" options="english,中文"></demo-hori-selector>
+				<demo-check-box title="fullscreen" @callback=${this.changeFullScreen}></demo-check-box>
+				<demo-check-box title="zxc"></demo-check-box>
+				<demo-plain-button>ui button</demo-plain-button>
+				<button>normal button</button>
+				<demo-confirm-cancel>
+					<demo-plain-button>confirm</demo-plain-button>
+					<demo-plain-button>cancel</demo-plain-button>
+				</demo-confirm-cancel>
+			</demo-game-tab>
+
+			<demo-tab-list title=${t('video')}>
+				<p>${t('video')} content~~</p>
+				<demo-grid-container title="video scroll">
+					<demo-check-box title="fullscreen"></demo-check-box>
+					${unsafeHTML(h100)}
+				</demo-grid-container>
+			</demo-tab-list>
+
+			<demo-tab-list title=${t('audio')}>
+				<p>${t('audio')} content</p>
+				<demo-scroll-container title="audio scroll">
+					<demo-selector options="english,中文,Math" @callback=${this.changeSelector}></demo-selector>
+					<hr />
 					<demo-hori-selector title="language" options="english,中文"></demo-hori-selector>
-					<demo-check-box title="fullscreen" @callback=${this.changeFullScreen}></demo-check-box>
-					<demo-check-box title="zxc"></demo-check-box>
-					<demo-plain-button>ui button</demo-plain-button>
-					<button>normal button</button>
-					<demo-confirm-cancel>
-						<demo-plain-button>confirm</demo-plain-button>
-						<demo-plain-button>cancel</demo-plain-button>
-					</demo-confirm-cancel>
-				</demo-game-tab>
+					<demo-range
+						title="sound"
+						value="80"
+						min="0"
+						max="100"
+						each="5"
+						@callback=${this.setVolume}
+					></demo-range>
+					<demo-range
+						title="music"
+						value="80"
+						min="0"
+						max="100"
+						each="5"
+						@callback=${this.setVolume}
+					></demo-range>
+				</demo-scroll-container>
+			</demo-tab-list>
 
-				<demo-tab-list title=${t('video')}>
-					<p>${t('video')} content~~</p>
-					<demo-grid-container title="video scroll">
-						<demo-check-box title="fullscreen"></demo-check-box>
-						${unsafeHTML(h100)}
-					</demo-grid-container>
-				</demo-tab-list>
-
-				<demo-tab-list title=${t('audio')}>
-					<p>${t('audio')} content</p>
-					<demo-scroll-container title="audio scroll">
-						<demo-selector options="english,中文,Math" @callback=${this.changeSelector}></demo-selector>
-						<hr />
-						<demo-hori-selector title="language" options="english,中文"></demo-hori-selector>
-						<demo-range
-							title="sound"
-							value="80"
-							min="0"
-							max="100"
-							each="5"
-							@callback=${this.setVolume}
-						></demo-range>
-						<demo-range
-							title="music"
-							value="80"
-							min="0"
-							max="100"
-							each="5"
-							@callback=${this.setVolume}
-						></demo-range>
-					</demo-scroll-container>
-				</demo-tab-list>
-
-				<demo-scroll-float title=${t('control')}>
-					<p>${t('control')} content~~</p>
-					${unsafeHTML(h200)}
-				</demo-scroll-float>
-			</demo-tab-setting>
-		</div>`;
+			<demo-scroll-float title=${t('control')}>
+				<p>${t('control')} content~~</p>
+				${unsafeHTML(h200)}
+			</demo-scroll-float>
+		</demo-tab-setting>`;
 	}
 
 	changeSelector(e: CustomEvent) {

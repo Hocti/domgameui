@@ -1,13 +1,16 @@
 import { UIBase } from './UIBase';
+import { css } from 'lit';
 
 export abstract class UIBG extends UIBase {
-  connectedCallback(): void {
-    super.connectedCallback();
-    this.style.position = 'absolute';
-    this.style.width = '100%';
-    this.style.height = '100%';
-    this.style.top = '0';
-    this.style.left = '0';
-    this.style.pointerEvents = 'none';
-  }
+	static styles = css`
+		:host {
+			display: block;
+			position: absolute;
+			width: 100%;
+			height: 100%;
+			top: 0;
+			left: 0;
+			pointer-events: none;
+		}
+	`;
 }

@@ -1,0 +1,31 @@
+    packages/domgameui/src/util/parent.ts
+
+    getParent
+    getRoot
+    由shadow dom變dom
+
+    UIBase
+    UIPanelBase
+    UIParentRootBase
+    無左default style
+
+
+    重點只有:
+    UIBase
+    UIParentBase
+
+
+    UIBase
+    都無css
+    無左prepare,createInstance(,makeName)
+    replace成createRenderRoot return this
+
+
+
+
+
+factory未睇
+alert都未得，每次都生個新，button都唔用dgu版
+
+setting controller無反應
+container scroll都唔work
