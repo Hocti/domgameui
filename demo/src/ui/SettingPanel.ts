@@ -1,122 +1,148 @@
-import { html } from 'lit';
-import { query } from 'lit/decorators.js';
 import i18next from 'i18next';
 import { translate as t } from 'lit-i18n';
-import { unsafeHTML } from 'lit/directives/unsafe-html.js';
+import { unsafeHTML } from 'lit-html/directives/unsafe-html.js';
 import ani from 'ani-lib';
 
 import {
-	UIPanelBase,
-	AlertPanel,
-	createTabContainer,
-	createScrollContainer,
-	createGridContainer,
-	createHoriContainer,
-	createButton,
-	createCheckBox,
-	createSelector,
-	createRadioGroup,
-	createRangeSlider,
+	html,
+	DguPanel,
+	DguTabContainer,
+	DguScrollContainer,
+	DguGridContainer,
+	DguHoriContainer,
+	DguButton,
+	DguCheckBox,
+	DguSelector,
+	DguRadioGroup,
+	DguRangeSlider,
 	register,
 	nextTick,
+	type TabRenderCtx,
+	type PrevRenderCtx,
+	type NextRenderCtx,
+	type TabContainerRenderCtx,
 } from 'domgameui';
 import { Input, NO } from 'controlwrap';
 
-const TabSetting = createTabContainer({
-	tag: 'demo-tab-setting',
-	render: ({ currentTabIndex, tabs, nextTab, prevTab, switchTab }) =>
-		html` <div class="flex items-center gap-4 justify-between">
-				<a class="cursor-pointer" @click=${prevTab}>⬅️</a>
-				<div class="flex justify-center gap-2">
-					${tabs.map(
-						(tab, i) =>
-							html` <div
-								class="cursor-pointer px-4 py-2 ${i === currentTabIndex ? 'border border-red-500' : ''}"
-								@click=${() => switchTab(i)}
-							>
-								${(tab as HTMLElement).getAttribute('title')}
-							</div>`
-					)}
-				</div>
-				<a class="cursor-pointer" @click=${nextTab}>➡️</a>
+// ---- owned demo components (were factory calls) ----
+
+class TabSetting extends DguTabContainer {
+	static readonly tag = 'demo-tab-setting';
+	loop = true;
+	switchType = 'shoulder' as const;
+
+	protected renderPrev({ prevTab }: PrevRenderCtx) {
+		return html`<a class="cursor-pointer" @click=${prevTab}>⬅️</a>`;
+	}
+	protected renderNext({ nextTab }: NextRenderCtx) {
+		return html`<a class="cursor-pointer" @click=${nextTab}>➡️</a>`;
+	}
+	protected renderTab({ tab, index, isActive, switchTab }: TabRenderCtx) {
+		return html`<div
+			class="cursor-pointer px-4 py-2 ${isActive ? 'border border-red-500' : ''}"
+			@click=${() => switchTab(index)}
+		>
+			${(tab as HTMLElement).getAttribute('title')}
+		</div>`;
+	}
+	protected renderContainer({ prev, tabs, next, activeTab }: TabContainerRenderCtx) {
+		return html`<div class="flex items-center gap-4 justify-between">
+				${prev}
+				<div class="flex justify-center gap-2">${tabs}</div>
+				${next}
 			</div>
-			${tabs[currentTabIndex]}`,
-	config: { loop: true, showLR: true, switchType: 'shoulder' },
-});
+			${activeTab}`;
+	}
+}
+register(TabSetting);
 
-const TabList = createScrollContainer({
-	tag: 'demo-tab-list',
-	render: ({ content }) => html`<div class="p-2 text-red-500">${content}</div>`,
-});
+class TabList extends DguScrollContainer {
+	static readonly tag = 'demo-tab-list';
+	render() {
+		return html`<div class="dgu-scroll-wrapper p-2 text-red-500" style="height:100%;overflow-y:auto">${this.content}</div>`;
+	}
+}
+register(TabList);
 
-const GameTab = createScrollContainer({
-	tag: 'demo-game-tab',
-	render: ({ content }) => html`<div class="bg-neutral-200 inline-block min-h-[100px]">${content}</div>`,
-});
+class GameTab extends DguScrollContainer {
+	static readonly tag = 'demo-game-tab';
+	render() {
+		return html`<div class="dgu-scroll-wrapper bg-neutral-200 inline-block min-h-[100px]" style="overflow-y:auto">
+			${this.content}
+		</div>`;
+	}
+}
+register(GameTab);
 
-const MyGrid = createGridContainer({
-	tag: 'demo-grid-container',
-	eachRow: 6,
-	scrollDisplayBlock: 6,
-});
+class MyGrid extends DguGridContainer {
+	static readonly tag = 'demo-grid-container';
+	eachRow = 6;
+}
 
-const MyScroll = createScrollContainer({
-	tag: 'demo-scroll-container',
-	scrollDisplayBlock: 6,
-});
+// cursor-follow needs no page-size hint: the scroller measures the row it is following
+class MyScroll extends DguScrollContainer {
+	static readonly tag = 'demo-scroll-container';
+}
+register(MyScroll);
 
-const MyScrollFloat = createScrollContainer({
-	tag: 'demo-scroll-float',
-	scrollFloat: true,
-});
+class MyScrollFloat extends DguScrollContainer {
+	static readonly tag = 'demo-scroll-float';
+	protected useFloat = true;
+}
+register(MyScrollFloat);
 
-const MyHoriSelector = createRadioGroup({
-	tag: 'demo-hori-selector',
-	render: ({ options, value }) =>
-		html` <div class="flex gap-2">
-			${options.map((o) => html` <span class="px-2 ${o === value ? 'border border-red-500' : ''}">${o}</span>`)}
-		</div>`,
-});
+class MyRadio extends DguRadioGroup {
+	static readonly tag = 'dgu-radio-group';
+}
+register(MyRadio);
 
-const MyCheckBox = createCheckBox({
-	tag: 'demo-check-box',
-	render: ({ value }) => html`<input type="checkbox" .checked=${value} />`,
-});
+class MyCheckBox extends DguCheckBox {
+	static readonly tag = 'demo-check-box';
+}
+register(MyCheckBox);
 
-const MySelector = createSelector({
-	tag: 'demo-selector',
-	render: ({ options, value }) =>
-		html` <select .value=${value}>
-			${options.map((o) => html`<option value=${o}>${o}</option>`)}
-		</select>`,
-});
+class MySelector extends DguSelector {
+	static readonly tag = 'demo-selector';
+}
+register(MySelector);
 
-const MyRangeComponent = createRangeSlider({
-	tag: 'demo-range',
-	render: ({ value, min, max, each }) =>
-		html` <input type="range" min=${min} max=${max} step=${each} .value=${String(value)} />
-			<p>${value}</p>`,
-});
+class MyRange extends DguRangeSlider {
+	static readonly tag = 'demo-range';
+}
+register(MyRange);
 
-const MyButton = createButton({
-	tag: 'demo-plain-button',
-	render: ({ content }) => html`<button>${content}</button>`,
-});
+class MyButton extends DguButton {
+	static readonly tag = 'demo-plain-button';
+}
+register(MyButton);
 
-const ConfirmCancel = createHoriContainer({
-	tag: 'demo-confirm-cancel',
-	render: ({ content }) => html`${content}`,
-});
+class ConfirmCancel extends DguHoriContainer {
+	static readonly tag = 'demo-confirm-cancel';
+	render() {
+		return html`${this.content}`;
+	}
+}
+register(ConfirmCancel);
 
-export default class SettingPanel extends UIPanelBase {
+// ---- the panel ----
+
+export default class SettingPanel extends DguPanel {
 	static readonly tag = 'demo-setting-panel';
-	static suspendOnExit: boolean = true;
+	static suspendOnExit = true;
 
-	@query('demo-tab-setting') tabGroup?: HTMLElement & { switchTab: (n: number) => void; requestUpdate: () => void };
+	private get tabGroup(): (HTMLElement & { switchTab: (n: number) => void; requestUpdate: () => void }) | null {
+		return this.querySelector('demo-tab-setting');
+	}
+
+	connectedCallback() {
+		this.style.cssText =
+			'position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:80%;height:80%;background:rgba(255,255,255,0.5);border:2px solid yellow;border-radius:8px;padding:2rem;overflow:auto';
+		super.connectedCallback();
+	}
 
 	async enterAni() {
 		super.show();
-		ani.start(this).hide().now.fadeIn();
+		ani.start(this).hide().now().fadeIn();
 		nextTick(() => {
 			this.autoFindCursor(true);
 			this.findAndActiveFirstSelectable();
@@ -124,7 +150,7 @@ export default class SettingPanel extends UIPanelBase {
 		});
 	}
 
-	firstUpdated() {
+	protected firstUpdated() {
 		i18next.on('languageChanged', () => this.tabGroup?.requestUpdate());
 	}
 
@@ -134,17 +160,13 @@ export default class SettingPanel extends UIPanelBase {
 		let h200 = '';
 		for (let i = 1; i <= 200; i++) h200 += `<p>text${i}</p>`;
 
-		return html` <demo-tab-setting>
+		return html`<demo-tab-setting>
 			<demo-game-tab title=${t('game')}>
 				<p>${t('game')} content~~</p>
-				<demo-hori-selector
-					title="difficulty"
-					options="easy,normal,hard,very hard"
-					value="hard"
-				></demo-hori-selector>
-				<demo-hori-selector title="language" options="english,中文"></demo-hori-selector>
-				<demo-check-box title="fullscreen" @callback=${this.changeFullScreen}></demo-check-box>
-				<demo-check-box title="zxc"></demo-check-box>
+				<dgu-radio-group label="difficulty" options="easy,normal,hard,very hard" value="hard"></dgu-radio-group>
+				<dgu-radio-group label="${t('video')} language" options="english,中文"></dgu-radio-group>
+				<demo-check-box label="fullscreen" @callback=${this.changeFullScreen}></demo-check-box>
+				<demo-check-box label="zxc"></demo-check-box>
 				<demo-plain-button>ui button</demo-plain-button>
 				<button>normal button</button>
 				<demo-confirm-cancel>
@@ -155,8 +177,8 @@ export default class SettingPanel extends UIPanelBase {
 
 			<demo-tab-list title=${t('video')}>
 				<p>${t('video')} content~~</p>
-				<demo-grid-container title="video scroll">
-					<demo-check-box title="fullscreen"></demo-check-box>
+				<demo-grid-container label="video scroll">
+					<demo-check-box label="fullscreen"></demo-check-box>
 					${unsafeHTML(h100)}
 				</demo-grid-container>
 			</demo-tab-list>
@@ -166,23 +188,9 @@ export default class SettingPanel extends UIPanelBase {
 				<demo-scroll-container title="audio scroll">
 					<demo-selector options="english,中文,Math" @callback=${this.changeSelector}></demo-selector>
 					<hr />
-					<demo-hori-selector title="language" options="english,中文"></demo-hori-selector>
-					<demo-range
-						title="sound"
-						value="80"
-						min="0"
-						max="100"
-						each="5"
-						@callback=${this.setVolume}
-					></demo-range>
-					<demo-range
-						title="music"
-						value="80"
-						min="0"
-						max="100"
-						each="5"
-						@callback=${this.setVolume}
-					></demo-range>
+					<dgu-radio-group title="language" options="english,中文"></dgu-radio-group>
+					<demo-range title="sound" value="80" min="0" max="100" each="5" @callback=${this.setVolume}></demo-range>
+					<demo-range title="music" value="80" min="0" max="100" each="5" @callback=${this.setVolume}></demo-range>
 				</demo-scroll-container>
 			</demo-tab-list>
 
@@ -193,24 +201,27 @@ export default class SettingPanel extends UIPanelBase {
 		</demo-tab-setting>`;
 	}
 
-	changeSelector(e: CustomEvent) {
-		console.log('changeSelector', e.detail.value);
-	}
-	changeFullScreen(e: CustomEvent) {
-		console.log('changeFullScreen', e.detail.value);
-	}
-	setVolume(e: CustomEvent) {
-		console.log('setVolume', e.detail.value);
-	}
+	changeSelector(_e: CustomEvent) {}
+	changeFullScreen(_e: CustomEvent) {}
+	setVolume(_e: CustomEvent) {}
 
 	captureInput(ip: Input): boolean {
 		if (NO(ip)) {
-			AlertPanel.confirm(html`${t('exit')}?`).then((r) => {
-				if (r) this.close();
-			});
+			AlertPanelConfirmExit(this);
 			return true;
 		}
 		return false;
 	}
 }
 register(SettingPanel);
+
+// keep the AlertPanel import lazy to avoid a circular import at module load
+import { AlertPanel } from 'domgameui';
+function AlertPanelConfirmExit(panel: SettingPanel) {
+	AlertPanel.confirm(html`${t('exit')}?`).then(
+		(r) => {
+			if (r) panel.close();
+		},
+		() => {}
+	);
+}

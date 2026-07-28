@@ -1,13 +1,14 @@
 {
 	"name": "domgameui",
-	"version": "2.0.1",
+	"version": "3.0.0",
 	"description": "creating game user interfaces using standard DOM elements, with gamepads or keyboard",
 	"type": "module",
-	"types": "./dist/domgameui.d.ts",
+	"module": "./dist/domgameui.mjs",
+	"types": "./dist/types/index.d.ts",
 	"unpkg": "./dist/domgameui.iife.js",
 	"exports": {
 		".": {
-			"types": "./dist/domgameui.d.ts",
+			"types": "./dist/types/index.d.ts",
 			"development": "./src/index.ts",
 			"import": {
 				"development": "./src/index.ts",
@@ -17,8 +18,10 @@
 	},
 	"scripts": {
 		"dev": "vite",
-		"build": "vite build",
+		"build": "vite build && tsc -p tsconfig.build.json",
 		"preview": "vite preview",
+		"test": "vitest run --passWithNoTests",
+		"typecheck": "tsc --noEmit -p tsconfig.demo.json",
 		"clean": "rm -rf dist .turbo"
 	},
 	"keywords": [
@@ -36,28 +39,35 @@
 		"url": "https://github.com/Hocti/domgameui/"
 	},
 	"readme": "README.md",
+	"bin": {
+		"domgameui": "./bin/add.mjs"
+	},
 	"files": [
 		"./dist/",
+		"./templates/",
+		"./bin/",
 		"LICENSE",
 		"package.json",
 		"README.md"
 	],
-	"prettier": "@mono/configs/prettier.json",
 	"dependencies": {
 		"controlwrap": "workspace:^",
-		"lit": "^3.3.2"
+		"gamepad_fonts": "workspace:^",
+		"lit-html": "^3.3.2"
 	},
 	"devDependencies": {
 		"@mono/configs": "workspace:*",
 		"@tailwindcss/vite": "^4",
 		"@vitejs/plugin-basic-ssl": "latest",
-		"ani-lib": "latest",
+		"ani-lib": "^1.4.0",
+		"happy-dom": "^20.11.1",
 		"i18next": "latest",
 		"ini": "^6.0.0",
 		"lit-i18n": "latest",
 		"tailwindcss": "^4",
 		"typescript": "latest",
 		"vite": "latest",
-		"vite-plugin-dts": "latest"
+		"vite-plugin-dts": "latest",
+		"vitest": "^4.1.10"
 	}
 }

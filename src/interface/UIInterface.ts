@@ -1,16 +1,13 @@
 import { Input, InputGroup } from 'controlwrap';
-import { LitElement, TemplateResult } from 'lit';
 
 export type inputType = string | number | boolean;
 
-export interface UI extends LitElement {
-	//BG
-
+export interface UI extends HTMLElement {
 	//display
 
 	show(): void;
 	hide(): void;
-	destory(): void;
+	destroy(): void;
 
 	enterAni(): Promise<void>;
 	exitAni(): Promise<void>;
@@ -19,9 +16,6 @@ export interface UI extends LitElement {
 
 	inAnimation(): boolean;
 	isDisplay(): boolean;
-
-	renderWrap(content: TemplateResult<1>): TemplateResult<1>;
-	renderCore(): TemplateResult<1>;
 }
 
 export interface UIInteractive extends UI {
@@ -60,7 +54,9 @@ export interface UISelectable extends UIChild {
 	lock: boolean;
 	unselectable: boolean;
 
-	hints?: string;
+	/** Plain-text "what does this do" for a help-hint bar (see DguControl.help). */
+	help?: string;
+	getHelp?(): string;
 	/*
     label?:string;
 

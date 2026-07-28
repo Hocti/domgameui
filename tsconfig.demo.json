@@ -1,9 +1,14 @@
 {
-  "extends": "@mono/configs/tsconfig.base.json",
+  "extends": "./tsconfig.base.json",
   "compilerOptions": {
     "noEmit": true,
     "declaration": false,
     "rootDir": "."
   },
-  "include": ["src", "demo/src"]
+  "include": [
+    "src",
+    "demo/src",
+    "templates",
+    "global.d.ts"
+  ]
 }

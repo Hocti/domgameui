@@ -1,7 +1,5 @@
-import { html, css } from 'lit';
-import { state, query, queryAsync } from 'lit/decorators.js';
 import { InputGroup, InputSource, ControlWrap, PAUSE, tap, UIButtonOptional } from 'controlwrap';
-import { UIParentRootBase, UIMaster, AlertPanel, anyPress, anyPlayerPress, getSingletonUI, register } from 'domgameui';
+import { html, DguScreen, UIMaster, AlertPanel, anyPress, anyPlayerPress, getSingletonUI, register } from 'domgameui';
 import ani from 'ani-lib';
 import i18next from 'i18next';
 import { translate as t } from 'lit-i18n';
@@ -12,37 +10,40 @@ import { isNode } from '../env.js';
 import '../components/MenuButton.js';
 import '../components/MenuList.js';
 
-export default class MainScreen extends UIParentRootBase {
+export default class MainScreen extends DguScreen {
 	static readonly tag = 'demo-main-screen';
 
-	@state() phase: number = 0;
-	@query(`video[name='opening']`) vdo!: HTMLVideoElement;
+	private _phase = 0;
+	private _lastPhase = -1;
 
-	@queryAsync(`dgu-layer[name='logos']>img[name=logo1]`)
-	logo1!: Promise<HTMLImageElement>;
+	get phase(): number {
+		return this._phase;
+	}
+	set phase(v: number) {
+		if (this._phase === v) return;
+		this._phase = v;
+		// (was willUpdate) swap the background when the phase changes
+		if (v === 2) UIMaster.instance.showBG(getSingletonUI(BG1));
+		else if (v === 3) UIMaster.instance.showBG(getSingletonUI(BG2));
+		else UIMaster.instance.showBG();
+		this.requestUpdate();
+	}
 
-	@query(`dgu-layer[name='logos']>img[name=logo2]`)
-	logo2!: HTMLImageElement;
-
-	static styles = css`
-		demo-menu-button {
-			font-size: 2rem;
-			height: 3rem;
-			padding: 0.5rem;
-		}
-	`;
+	private get vdo(): HTMLVideoElement | null {
+		return this.querySelector(`video[name='opening']`);
+	}
+	private get logo1(): HTMLImageElement | null {
+		return this.querySelector(`dgu-layer[name='logos']>img[name=logo1]`);
+	}
+	private get logo2(): HTMLImageElement | null {
+		return this.querySelector(`dgu-layer[name='logos']>img[name=logo2]`);
+	}
 
 	constructor() {
 		super();
-		this.phase = 0;
-
 		window.addEventListener('keydown', (event: KeyboardEvent) => {
-			if (event.code === 'F4') {
-				i18next.addResources('en', 'translation', { f3: '四' });
-			}
+			if (event.code === 'F4') i18next.addResources('en', 'translation', { f3: '四' });
 		});
-
-		UIMaster.instance.addEventListener('resize', () => {});
 	}
 
 	async enterAni() {
@@ -57,74 +58,35 @@ export default class MainScreen extends UIParentRootBase {
 		return new Promise<void>((resolve) => {
 			ani.start(this)
 				.hide()
-				.now.delay(1000)
+				.now().delay(1000)
 				.fadeIn()
 				.do(() => resolve());
 		});
 	}
 
 	phase0logoState: number = 0;
-	phase0Animate: any;
+	phase0Animate: ReturnType<typeof ani.start> | undefined;
 	idleTimer: number = 0;
 
-	firstUpdated() {
-		this.vdo.addEventListener('ended', () => {
+	protected firstUpdated() {
+		this.vdo?.addEventListener('ended', () => {
 			this.phase = 2;
-			this.vdo.pause();
+			this.vdo?.pause();
 		});
 	}
 
-	willUpdate(changed: Map<PropertyKey, unknown>): void {
-		super.willUpdate(changed);
-		if (changed.has('phase')) {
-			if (this.phase === 2) UIMaster.instance.showBG(getSingletonUI(BG1));
-			else if (this.phase === 3) UIMaster.instance.showBG(getSingletonUI(BG2));
-			else UIMaster.instance.showBG();
-		}
-	}
+	protected updated() {
+		super.updated();
+		const phaseChanged = this._lastPhase !== this._phase;
+		this._lastPhase = this._phase;
 
-	updated(changed: Map<PropertyKey, unknown>): void {
-		super.updated(changed);
-		if (this.phase === 0) {
-			console.log('updated phase 0 ', this.logo1, this.logo2);
-			this.logo1.then((img1) => {
-				console.log('updated phase 0 then', img1, this.logo2);
-				const img2 = this.logo2;
-				if (!img1 || !img2) return;
-				this.phase0logoState = 1;
-				if (this.phase0Animate) {
-					this.phase0Animate.stop();
-				}
-				this.phase0Animate = ani
-					.start(img1)
-					.hide()
-					.now.delay(400)
-					.fadeIn()
-					.delay(2000)
-					.fadeOut()
-					.do(() => {
-						a2.resume();
-						this.phase0Animate = a2;
-						this.phase0logoState = 2;
-					});
-				const a2 = ani
-					.start(img2)
-					.hide()
-					.now.pause()
-					.fadeIn()
-					.delay(2000)
-					.fadeOut()
-					.do(() => {
-						this.phase = 1;
-					});
-			});
-		} else {
-			if (this.phase0Animate) {
-				this.phase0Animate.stop();
-			}
+		if (this._phase === 0) {
+			if (phaseChanged) this.runLogoIntro();
+		} else if (this.phase0Animate) {
+			this.phase0Animate.stop();
 		}
 
-		if (this.phase === 1 && this.vdo) {
+		if (this._phase === 1 && this.vdo) {
 			this.vdo.currentTime = 0;
 			this.vdo.style.display = 'block';
 			this.vdo.play();
@@ -133,7 +95,7 @@ export default class MainScreen extends UIParentRootBase {
 			this.vdo.style.display = 'none';
 		}
 
-		if (this.phase === 2) {
+		if (this._phase === 2) {
 			clearTimeout(this.idleTimer);
 			this.idleTimer = window.setTimeout(() => {
 				this.phase = 0;
@@ -143,15 +105,42 @@ export default class MainScreen extends UIParentRootBase {
 			this.idleTimer = 0;
 		}
 
-		if (this.phase === 3)
-			setTimeout(() => {
-				this.findAndActiveFirstSelectable();
+		if (this._phase === 3) setTimeout(() => this.findAndActiveFirstSelectable());
+	}
+
+	private runLogoIntro() {
+		const img1 = this.logo1;
+		const img2 = this.logo2;
+		if (!img1 || !img2) return;
+		this.phase0logoState = 1;
+		if (this.phase0Animate) this.phase0Animate.stop();
+		this.phase0Animate = ani
+			.start(img1)
+			.hide()
+			.now().delay(400)
+			.fadeIn()
+			.delay(2000)
+			.fadeOut()
+			.do(() => {
+				a2.resume();
+				this.phase0Animate = a2;
+				this.phase0logoState = 2;
+			});
+		const a2 = ani
+			.start(img2)
+			.hide()
+			.now().pause()
+			.fadeIn()
+			.delay(2000)
+			.fadeOut()
+			.do(() => {
+				this.phase = 1;
 			});
 	}
 
 	render() {
 		const hasSave = false;
-		return html` <style>
+		return html`<style>
 				demo-main-screen p[name='press_start'] {
 					animation: blink 1s linear infinite;
 				}
@@ -174,8 +163,8 @@ export default class MainScreen extends UIParentRootBase {
 				crossorigin="anonymous"
 			></video>
 
-			${this.phase === 0
-				? html` <dgu-layer name="logos" class="bg-neutral-700">
+			${this._phase === 0
+				? html`<dgu-layer name="logos" class="bg-neutral-700">
 						<img
 							class="m-auto w-full max-h-[50vmin] object-contain pointer-events-none"
 							src="https://lit.dev/images/logo.svg"
@@ -188,34 +177,30 @@ export default class MainScreen extends UIParentRootBase {
 						/>
 					</dgu-layer>`
 				: ''}
-			${this.phase === 1 ? html`<dgu-layer name="video"></dgu-layer>` : ''}
-			${this.phase >= 2
-				? html` <dgu-layer name="mainTitle" class="text-white">
+			${this._phase === 1 ? html`<dgu-layer name="video"></dgu-layer>` : ''}
+			${this._phase >= 2
+				? html`<dgu-layer name="mainTitle" class="text-white">
 						<div class="absolute left-1/2 top-[10%] -translate-x-1/2">
-							<h1 name="title" class="text-4xl">Title!${this.phase}</h1>
+							<h1 name="title" class="text-4xl">Title!${this._phase}</h1>
 							<p name="press_start">${t('press2start')}</p>
 						</div>
-						${this.phase === 3
-							? html` <demo-menu-list
+						${this._phase === 3
+							? html`<demo-menu-list
 									class="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2"
 									@callback=${this.mainlistCall}
 								>
-									${hasSave
-										? html`<demo-menu-button name="continue">continue game</demo-menu-button>`
-										: ''}
+									${hasSave ? html`<demo-menu-button name="continue">continue game</demo-menu-button>` : ''}
 									<demo-menu-button name="new_game">new game</demo-menu-button>
 									<demo-menu-button name="load" lock>load game</demo-menu-button>
 									<demo-menu-button name="asd" unselectable>unselectable button</demo-menu-button>
-									<demo-menu-button name="setting">setting</demo-menu-button>
-									<demo-menu-button name="exit" @callback=${this.doExit}
-										>${t('exit')}</demo-menu-button
-									>
+									<demo-menu-button name="setting" @callback=${() => this.mainlistCall2('setting')}>setting</demo-menu-button>
+									<demo-menu-button name="exit" @callback=${this.doExit}>${t('exit')}</demo-menu-button>
 								</demo-menu-list>`
 							: ''}
 					</dgu-layer>`
 				: ''}
-			${this.phase === 1 || this.phase === 2
-				? html` <dgu-layer name="on_top" @click=${() => console.log(this.phase)}>
+			${this._phase === 1 || this._phase === 2
+				? html`<dgu-layer name="on_top">
 						<p class="text-center mt-[22rem] text-6xl text-white animate-pulse">${t('press2start')}</p>
 					</dgu-layer>`
 				: ''}`;
@@ -223,42 +208,38 @@ export default class MainScreen extends UIParentRootBase {
 
 	protected doExit = () => {
 		if (isNode) {
-			(globalThis as any).nw?.App?.quit();
+			(globalThis as unknown as { nw?: { App?: { quit(): void } } }).nw?.App?.quit();
 			return;
 		}
-		AlertPanel.alert(html`
-			<span slot="title">No Escape</span>
-			<span>Fight!</span>
-		`).then(() => console.log('alert end'));
+		AlertPanel.alert(html`<span>Fight!</span>`);
 	};
 
 	protected mainlistCall = (e: CustomEvent) => {
-		switch (e.detail.name) {
+		this.mainlistCall2(e.detail.name);
+	};
+
+	protected mainlistCall2 = (eName: string) => {
+		switch (eName) {
 			case 'new_game':
-				AlertPanel.confirm(
-					html` <span slot="title">new ${t('game')}~~</span>
-						<span>asdasdasd</span>`,
-					true
-				)
-					.then((r) => console.log('confirm', r))
-					.catch(() => console.log('confirm cancel'));
+				AlertPanel.confirm(html`<span>new ${t('game')}~~ asdasdasd</span>`, true).then(
+					() => {},
+					() => {}
+				);
 				break;
 			case 'setting':
 				UIMaster.instance.showPanel(getSingletonUI(SettingPanel));
-				break;
-			case 'exit':
 				break;
 		}
 	};
 
 	captureAllInput(ips: InputGroup): boolean {
-		if (this.phase == 0) {
+		if (this._phase == 0) {
 			if (this.phase0logoState > 0 && anyPress(ips)) {
-				this.phase0Animate!.speedup().now;
-				this.phase0Animate!.skipDelay = true;
+				this.phase0Animate?.speedup().now();
+				if (this.phase0Animate) (this.phase0Animate as unknown as { skipDelay: boolean }).skipDelay = true;
 			}
 		}
-		if (this.phase > 0 && this.phase <= 2) {
+		if (this._phase > 0 && this._phase <= 2) {
 			let playerID = anyPlayerPress(ips);
 			if (playerID === -1 && anyPress(ips)) playerID = 0;
 			if (playerID !== -1) {
@@ -267,11 +248,11 @@ export default class MainScreen extends UIParentRootBase {
 				return true;
 			}
 		}
-		if (this.phase === 1 && anyPress(ips)) {
+		if (this._phase === 1 && anyPress(ips)) {
 			this.phase = 2;
 			return true;
 		}
-		if (this.phase === 3 && (PAUSE(ips.system) || tap(ips[InputSource.ui], UIButtonOptional.info))) {
+		if (this._phase === 3 && (PAUSE(ips.system) || tap(ips[InputSource.ui], UIButtonOptional.info))) {
 			this.phase = 0;
 			ControlWrap.getInstance().mainControllerIndex = -1;
 			return true;

@@ -1,113 +1,96 @@
-# domgameui Agent Guide
+# AGENTS.md — domgameui (v3)
 
-## What this package is
+A light-DOM game-UI framework: custom elements navigable by gamepad/keyboard (via controlwrap),
+rendered with **standalone lit-html** (no shadow DOM, no LitElement, no vdom).
 
-A Lit-based UI framework for game interfaces driven by `controlwrap` input (gamepad + keyboard + mouse). Consumers author their own HTML/CSS — even tailwind — and plug it into framework-provided factories that keep focus, cursor, and input-capture logic.
+## v3 mental model (read first)
 
-Depends on `controlwrap` (workspace sibling) and `lit@^3`.
+- Every UI element extends **`DguElement extends HTMLElement`** and renders with lit-html's
+  `render(this.render(), this)` into its own light DOM. **DOM nodes persist across renders**, so
+  animations that touch `style` directly (ani-lib) are never interrupted — this is the whole reason
+  it isn't React.
+- Components are **subclasses**, not factory config. The v2 `createButton`/`createTabContainer`/…
+  factory API is **removed**. Distribution is shadcn-style: `templates/components/*.ts` are complete
+  styled components copied into the app via `npx domgameui add <name>` — the copy is the user's to edit.
+- `lit` is **not** a dependency; only `lit-html`.
 
-## Architecture (after 2026-04-22 redesign)
+## Package info
+
+- npm: `domgameui`, version **3.0.0** (breaking rewrite)
+- entry: `dist/domgameui.mjs`; types: `dist/types/index.d.ts` (emitted by `tsc -p tsconfig.build.json`)
+- build: Vite lib mode (js) + tsc (d.ts). `pnpm build` runs both.
+
+## Class tree
 
 ```
-src/
-├── core/         # <dgu-root>, <dgu-layer>, UIMaster — always-on plumbing
-├── base/         # UIBase → UIInteractive → UIChild → UISelectable hierarchy
-│                 # plus UIParent / UIParentRoot / UIPanel / UIBG (user-extended)
-├── factory/      # createButton, createList, createAlertPanel… (user entry points)
-│   ├── component/
-│   ├── container/
-│   └── panel/
-├── interface/    # UI, UIChild, UIParent, UISelectable, UIPanel types + guards
-├── util/         # parent traversal, input helpers, misc utilities
-├── prebuilt/     # AlertPanel (default), shortCutButton
-├── types.ts      # FactoryBaseConfig<S>, component state types
-└── index.ts      # public barrel
+DguElement
+ ├─ DguParent            cursor/focus algorithm (UIParent only — NO getParent)
+ │   ├─ DguScreen        root screen (suspendOnExit) → DguPanel → DguAlertPanel
+ │   └─ DguContainer     UIParent + UIChild → List/Hori, Scroll → Grid, Tab
+ └─ DguControl           active/lock/unselectable → Button, CheckBox, Selector,
+                         RadioGroup, RangeSlider, KeyListenButton
 ```
 
-Key rules:
+`DguParent` deliberately has no `getParent`, so `isUIParentRoot` (= isUIParent && !isUIChild) is true
+for screens/panels; `DguContainer` adds the UIChild methods to become a container. Do not merge them.
 
-- **Every Lit element renders into light DOM** (`createRenderRoot(){ return this }`). No shadow roots anywhere.
-- **User child nodes are captured once in `connectedCallback`** (before Lit renders) and re-injected as the factory render function's `content` parameter. Node references survive so listeners stay wired.
-- **At most one `UISelectable` is `active` across the whole `UIMaster`**; setting a second's `active=true` flips the first off automatically.
-- **`UIMaster.create(div)`** is the entry point — exactly once. `UIMaster.instance` is the static getter used everywhere internally.
-- **Library internals use the `dgu-` tag prefix** (`dgu-root`, `dgu-layer`, `dgu-alert-panel`). Factories require the user to pass an explicit `tag` — no auto-generation.
+## Source map
 
-## Parent traversal (light DOM)
+| Path | Purpose |
+|------|---------|
+| `src/core/DguElement.ts` | base element: render plumbing, content capture, lifecycle, attr reflection |
+| `src/core/registry.ts` | `register` / `getSingletonUI` / `captureChildren` |
+| `src/core/UIMaster.ts` | singleton orchestration: layers, frameUpdate, panel stack, breadcrumb, resize |
+| `src/core/activeComponent.ts` | bridge decoupling DguControl/Panel from UIMaster (avoids import cycle) |
+| `src/core/debug.ts` | `setDebug` / `isDebug` / `debugLog` — the only console path |
+| `src/core/baseStyles.ts` | functional layer/pointer-events CSS (adopted stylesheet) |
+| `src/controls/*` | DguControl + the six controls |
+| `src/containers/*` | DguParent/DguContainer/DguScreen/DguPanel + list/hori/grid/scroll/tab |
+| `src/panels/AlertPanel.ts` | `AlertPanel.alert/confirm/use` + `DguAlertPanel` |
+| `src/hud/hints.ts` | shared hint vocabulary: `HintAction`, `playerAction`, the `setHintTranslator` i18n hook |
+| `src/hud/DguControlHintBar.ts` | control hints: which button does what — clickable key tokens (→ `UIMaster.sendUITap`) |
+| `src/hud/DguHelpHintBar.ts` | help hints: what the *selected* control does — pure text, follows `activeComponent` |
+| `src/interface/UIInterface.ts` | UI/UIParent/UIChild/UISelectable interfaces + type guards |
+| `src/util/*` | misc / input / parent / size / debugOverlay |
+| `templates/components/*.ts` | 14 copy-to-own components (Tailwind-styled; templates may use tailwind — they become app files) |
+| `bin/add.mjs` | the `domgameui add` / `list` CLI |
+| `demo/` | canonical manual-test app (subclass API) |
+| `docs/hints.md` | **read before writing hint text** — control hints vs help hints, i18n rules, checklist (EN + 繁中) |
+
+## Rules (must hold)
+
+1. **No `console.*` outside `core/debug.ts`.** Everything logs through `debugLog` (dev-gated).
+2. **No IntersectionObserver/MutationObserver** in `src/` unless disconnected symmetrically. v3 has no
+   visibility observer on purpose.
+3. **No Tailwind / CSS framework in `src/`.** Only functional CSS (baseStyles). Visual styling lives in
+   the app / `templates/` (templates may use Tailwind — they get copied into the app).
+
+## Writing a component
 
 ```ts
-// src/util/parent.ts
-getParent(el)   // walks parentElement until an element satisfies isUIParent
-getRoot(el)     // walks up through UIParents until finding a UIParentRoot
-getUIChildren(el)  // DOM tree search; recurses into wrappers that aren't UIChild
-```
-
-Non-UIChild wrappers are transparent: `<my-list><div><my-btn/></div></my-list>` still treats `<my-btn>` as a child of `<my-list>`.
-
-## Build & dev
-
-```bash
-pnpm --filter domgameui dev       # https://localhost:5176 (Vite, tailwind, HMR)
-pnpm --filter domgameui build     # dist/domgameui.mjs + .iife.js
-```
-
-All dev servers use self-signed HTTPS (controlwrap needs it for Gamepad API).
-
-### Two tsconfigs
-
-- `tsconfig.json` — lib only (`src/` + `vite.config.ts`). Used by `vite build`. `declaration: false` because factory functions return anonymous Lit classes whose private base-class fields trigger TS4094 in declaration emit.
-- `tsconfig.demo.json` — dev type-check (`src/` + `demo/src/`). `noEmit: true`, `declaration: false`.
-
-### `.d.ts` is not emitted
-
-`vite-plugin-dts` / `@microsoft/api-extractor` has two workspace-wide bugs that block declaration emit: (1) TS4094 on anonymous factory-returned classes, (2) `getResolvedModule()` fails on barrel re-exports. Until that's fixed upstream, consumers get types from source via the `development` export condition in `package.json`, which points at `./src/index.ts`. `customConditions: ["development"]` in `tsconfig.base.json` activates this resolution for TypeScript. This matches how `controlwrap` is consumed today.
-
-## Demo (in `demo/`)
-
-Uses everything the library exposes: video intro, i18n, main-menu list, settings panel with tabs, alert confirm panels. It is the canonical integration test — if the demo breaks, the refactor broke something.
-
-Tailwind v4 (CSS-first, no `tailwind.config.js`) is wired via `@tailwindcss/vite`. The library itself has zero tailwind dependency; it's demo-only.
-
-**Demo video:** the opening intro `<video>` references a Creative Commons Big Buck Bunny sample on GitHub (raw URL in `demo/src/ui/mainScreen.ts`). Video files are not checked in — `*.mp4` is in `.gitignore`. If you want to use a local file during dev, drop it in `demo/` and change the `src` attribute; git will ignore it.
-
-## Nested git repo
-
-This folder is **its own `.git/`** with remote `https://github.com/Hocti/domgameui`. Root monorepo records a gitlink (mode 160000) at `packages/domgameui`. When committing:
-
-```bash
-cd packages/domgameui
-git add -A && git commit -m "…"
-cd ../..
-git add packages/domgameui
-git commit -m "chore: bump domgameui ref"
-```
-
-## Extension points for users
-
-**Use factories whenever possible** — they give the richest affordance:
-
-```ts
-import { createButton, html } from 'domgameui';
-const Btn = createButton({
-  tag: 'my-btn',
-  render: ({content, hitArea}) => html`
-    <div class="btn data-[active=true]:bg-yellow-400">
-      ${content}
-      ${hitArea({class: 'inset-2'})}
-    </div>`,
-  onPress: (el) => { console.log('click'); return true; },
-});
-document.createElement('my-btn');
-```
-
-**Class-extend base classes only for Root views / Panels / BGs**:
-
-```ts
-import { UIParentRootBase, register } from 'domgameui';
-class MainScreen extends UIParentRootBase {
-  static readonly tag = 'main-screen';
-  render(){ … }
+import { DguButton, register, html } from 'domgameui';
+class Btn extends DguButton {
+	static readonly tag = 'app-btn';          // hyphenated, unique
+	render() { return html`<button>${this.content}</button>`; }
+	onPress() { /* … */ return true; }
 }
-register(MainScreen);  // customElements.define — idempotent
+register(Btn);
 ```
 
-`static styles` does **not** work in light DOM. Emit CSS via `<link>` / `<style>` / tailwind classes.
+- Reactive attributes: list them in `static observedAttributes` + `static attributeTypes`
+  (`{ name: 'boolean'|'string'|'number' }`); the generic `attributeChangedCallback` reflects them.
+- `this.content` = the element's original children (a DocumentFragment), placed via `${this.content}`.
+
+## Bugs fixed in v3
+
+B8 (debug overlay dev-gated), B9/B10 (debug branch + hot-path logs removed), B11 (no leaking observer),
+B12 (AlertPanel `Response` is element-scoped), B14 (real `.d.ts` shipped), B15 (`destory`→`destroy`).
+
+## Verify
+
+```sh
+pnpm test        # vitest (unit)
+pnpm typecheck   # tsc over src + demo + templates (tsconfig.demo.json)
+pnpm build       # dist/*.mjs + dist/types/*.d.ts
+pnpm dev         # demo at https://localhost:5176 — manual gamepad/keyboard walkthrough
+```

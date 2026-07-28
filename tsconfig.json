@@ -1,9 +1,13 @@
 {
-  "extends": "@mono/configs/tsconfig.base.json",
+  "extends": "./tsconfig.base.json",
   "compilerOptions": {
     "outDir": "dist",
     "rootDir": ".",
     "declaration": false
   },
-  "include": ["src", "vite.config.ts"]
+  "include": [
+    "src",
+    "vite.config.ts",
+    "global.d.ts"
+  ]
 }

@@ -1,42 +1,66 @@
-// Core
 export { UIMaster } from './core/UIMaster';
-export { RootScreen } from './core/RootScreen';
-export { Layer } from './core/Layer';
+export { DguElement } from './core/DguElement';
+export type { ContextAction, ContextInfo } from './core/DguElement';
+export { DguMouseClose } from './core/DguMouseClose';
+export { register, getSingletonUI, captureChildren } from './core/registry';
+export { setDebug, isDebug } from './core/debug';
+// Cursor-state tracking (active screen / child / component). Hidden by default — read
+// `debugOverlay.entries()` into your own dev overlay, or `show()` the built-in table.
+export * as debugOverlay from './util/debugOverlay';
 
-// Base (for class-extension of root views / panels / bgs)
-export { UIBase } from './base/UIBase';
-export { UIInteractiveBase } from './base/UIInteractiveBase';
-export { UIChildBase } from './base/UIChildBase';
-export { UISelectableBase } from './base/UISelectableBase';
-export { UIParentBase } from './base/UIParentBase';
-export { UIParentRootBase } from './base/UIParentRootBase';
-export { UIPanelBase } from './base/UIPanelBase';
-export { UIBG } from './base/UIBG';
+export {
+	DguControl,
+	DguButton,
+	DguHoldButton,
+	DguCheckBox,
+	DguSelector,
+	DguRadioGroup,
+	DguRangeSlider,
+	DguKeyListenButton,
+} from './controls';
 
-// Factories
-export * from './factory/component';
-export * from './factory/container';
-export * from './factory/panel';
-export { register, hitArea, getSingletonUI } from './factory/shared';
+export {
+	DguParent,
+	DguContainer,
+	DguListContainer,
+	DguMenuList,
+	DguHoriContainer,
+	DguGridContainer,
+	DguScrollContainer,
+	DguTabContainer,
+	DguScreen,
+	DguPanel,
+} from './containers';
+export type {
+	TabSwitchType,
+	TabRenderCtx,
+	PrevRenderCtx,
+	NextRenderCtx,
+	TabContainerRenderCtx,
+	MenuItem,
+	MenuHighlightCtx,
+	MenuListRenderCtx,
+} from './containers';
 
-// Interface types & guards
+export { AlertPanel, DguAlertPanel } from './panels/AlertPanel';
+export type { AlertType } from './panels/AlertPanel';
+
+export { setHintTranslator, hintText, playerAction } from './hud/hints';
+export type { HintAction } from './hud/hints';
+export { DguControlHintBar } from './hud/DguControlHintBar';
+export type { ControlHint, ControlHintKey } from './hud/DguControlHintBar';
+export { DguHelpHintBar } from './hud/DguHelpHintBar';
+export { DguKeyText } from './hud/DguKeyText';
+export { renderKeyText, parseKeyText, resolveGlyphToken, renderKeyName, resolveKeyName } from './hud/keyGlyph';
+export type { GlyphCtx, GlyphPiece, KeyGlyph } from './hud/keyGlyph';
+export { glyphCtxForPlayer, glyphCtxForType } from './hud/keyGlyphPlayer';
+
 export * from './interface/UIInterface';
 
-// Util
 export { clamp, delay, nextTick, deepEqual, getRect, removeElementWithIndex } from './util/misc';
+export { reactive } from './util/reactive';
 export { anyPress, anyPlayerPress } from './util/input';
 export { getParent, getRoot, getUIChildren, setParentsCursorToMe } from './util/parent';
 
-// Types
-export type {
-  FactoryBaseConfig,
-  ComponentStateCommon,
-} from './types';
-
-// Prebuilt
-export { AlertPanel } from './prebuilt/AlertPanel';
-export { ShortCutButton } from './prebuilt/shortCutButton';
-
-// Re-export Lit primitives consumers need when writing factory render fns
-export { html, css } from 'lit';
-export type { TemplateResult, CSSResultGroup } from 'lit';
+export { html } from 'lit-html';
+export type { TemplateResult } from 'lit-html';

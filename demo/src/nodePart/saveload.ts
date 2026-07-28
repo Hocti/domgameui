@@ -3,14 +3,10 @@ import {isNW} from '../env'
 import ini from 'ini'
 import fs from 'node:fs'
 
-if(isNW){
-    (async()=>{
-        console.log('fs',fs,ini)
-        //
+if (isNW) {
+    (async () => {
+        void fs;
+        void ini;
+        // save/load wiring goes here (nw.js only)
     })();
-}else{
-    (async()=>{
-        
-    })();
-   // console.log('not in node-webkit')
 }

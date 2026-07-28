@@ -1,8 +1,5 @@
-import { LitElement } from 'lit';
-
-export class Layer extends LitElement {
-  static readonly tag = 'dgu-layer';
-  protected createRenderRoot(): HTMLElement { return this; }
+export class Layer extends HTMLElement {
+	static readonly tag = 'dgu-layer';
 }
 
 if (!customElements.get(Layer.tag)) customElements.define(Layer.tag, Layer);

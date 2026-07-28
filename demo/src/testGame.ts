@@ -38,9 +38,7 @@ i18next.use(initLitI18n).init({
 	},
 });
 
-i18next.on('languageChanged', (lng) => {
-	console.log('languageChanged', lng);
-});
+i18next.on('languageChanged', () => {});
 
 const game_requirement: mappingRequirement = {
 	direction: { dpad: false, analog: 0 },

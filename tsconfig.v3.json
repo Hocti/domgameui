@@ -1,0 +1,16 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "rootDir": "."
+  },
+  "include": [
+    "src/core",
+    "src/controls",
+    "src/containers",
+    "src/panels",
+    "src/interface",
+    "src/util",
+    "global.d.ts"
+  ],
+}

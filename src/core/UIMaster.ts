@@ -1,23 +1,16 @@
-import { InputGroup, ControlWrap } from 'controlwrap';
-import {
-	UI,
-	UIParentRoot,
-	UISelectable,
-	UIPanel,
-	UIParent,
-	isUIParent,
-	UIChild,
-	isUIChild,
-} from '../interface/UIInterface';
-import { deepEqual, removeElementWithIndex } from '../util/misc';
-import { html, render } from 'lit';
-import './base.css';
+import { InputGroup, ControlWrap, InputSource, isWindowActive, type Input } from 'controlwrap';
+import { UI, UIParentRoot, UISelectable, UIPanel, UIParent, isUIParent, UIChild, isUIChild } from '../interface/UIInterface';
+import { removeElementWithIndex } from '../util/misc';
+import { isDebug, debugLog } from './debug';
+import { setActiveComponentHost, type ActiveComponentHost } from './activeComponent';
+import { ensureBaseStyles } from './baseStyles';
 import './RootScreen';
 import './Layer';
+import * as debugOverlay from '../util/debugOverlay';
 
 const LAYER_NAMES = ['bg', 'game', 'main', 'panel', 'fg'] as const;
 
-export class UIMaster extends EventTarget {
+export class UIMaster extends EventTarget implements ActiveComponentHost {
 	//static================================================================
 
 	private static _instance: UIMaster | undefined;
@@ -27,10 +20,20 @@ export class UIMaster extends EventTarget {
 		return UIMaster._instance;
 	}
 
+	static get hasInstance(): boolean {
+		return UIMaster._instance !== undefined;
+	}
+
 	static create(div: HTMLDivElement): UIMaster {
 		if (UIMaster._instance) throw new Error('UIMaster.create() called twice');
 		UIMaster._instance = new UIMaster(div);
 		return UIMaster._instance;
+	}
+
+	/** test-only: drop the singleton so a fresh one can be created. */
+	static _resetForTest(): void {
+		setActiveComponentHost(undefined);
+		UIMaster._instance = undefined;
 	}
 
 	//init================================================================
@@ -41,6 +44,7 @@ export class UIMaster extends EventTarget {
 
 	private constructor(_div: HTMLDivElement) {
 		super();
+		ensureBaseStyles();
 		this._div = _div;
 		this._div.style.overflow = 'hidden';
 
@@ -48,26 +52,30 @@ export class UIMaster extends EventTarget {
 		this.onResize();
 		setTimeout(this.onResize.bind(this), 0);
 
-		render(
-			html`<dgu-root>
-				<dgu-layer name="bg" noninteractive></dgu-layer>
-				<dgu-layer name="game"></dgu-layer>
-				<dgu-layer name="main"></dgu-layer>
-				<dgu-layer name="panel"></dgu-layer>
-				<dgu-layer name="fg" noninteractive></dgu-layer>
-			</dgu-root>`,
-			this._div
-		);
-		this.rootElement = this._div.getElementsByTagName('dgu-root')[0] as UI;
-
+		const root = document.createElement('dgu-root');
 		for (const name of LAYER_NAMES) {
-			this.layers[name] = this.rootElement.querySelector(`dgu-layer[name="${name}"]`)! as UI;
+			const layer = document.createElement('dgu-layer');
+			layer.setAttribute('name', name);
+			if (name === 'bg' || name === 'fg') layer.setAttribute('noninteractive', '');
+			root.appendChild(layer);
+			this.layers[name] = layer as unknown as UI;
 		}
+		this._div.appendChild(root);
+		this.rootElement = root as unknown as UI;
 
 		ControlWrap.getInstance().addListener('changeLastInputIndex', this.changeInputType);
 
 		this.rootElement.addEventListener('mousedown', this.mouseChange.bind(this));
 		this.rootElement.addEventListener('mousemove', this.mouseChange.bind(this));
+		this.rootElement.addEventListener('contextmenu', this.onContextMenu.bind(this));
+
+		// this control participates in the DguElement ↔ UIMaster bridge
+		setActiveComponentHost(this);
+
+		// The cursor-state overlay is NOT shown here, debug or not: a dev build is not a request
+		// to have a table parked over the game. It keeps recording either way — read it with
+		// `debugOverlay.entries()` from your own dev overlay, or `show()` it.
+		debugOverlay.update('debug', isDebug());
 	}
 
 	//resize===============================================================
@@ -76,14 +84,26 @@ export class UIMaster extends EventTarget {
 	private _fontsize: number = 12;
 
 	minRatio: number = 5 / 4; // 4/3(1024x768) 5/4(1280x1024) 9/8(LG) 8:5(steamdeck)
-	maxRatio: number = 32 / 9; // 32/9(3840x1080) 16:9 16:9
+	maxRatio: number = 32 / 9; // 32/9(3840x1080) 16:9
 
 	minWidth: number = 1280;
 	minHeight: number = 720;
 	fontSizeOnMin: number = 12;
 
 	scaleAble: boolean = true;
-	fixSize: boolean = false;
+
+	/**
+	 * Fixed "render size" mode. When designW/designH are set (see setSize), the root keeps
+	 * that logical resolution and is uniformly scaled to *contain*-fit the container —
+	 * scaled down when the viewport is smaller, up when it is larger — and centred, so the
+	 * whole UI is always visible. Web changes only this render size; a native shell
+	 * (electron) is what changes the actual window size.
+	 */
+	private designW: number = 0;
+	private designH: number = 0;
+	get fixSize(): boolean {
+		return this.designW > 0;
+	}
 
 	get width(): number {
 		return this.lastSize.w;
@@ -99,7 +119,10 @@ export class UIMaster extends EventTarget {
 	}
 
 	private onResize(_e?: Event): void {
-		if (this.fixSize) return;
+		if (this.fixSize) {
+			this.fitDesign();
+			return;
+		}
 
 		const rawRatio = this._div.clientWidth / this._div.clientHeight;
 		let newWidth = this._div.clientWidth;
@@ -123,9 +146,23 @@ export class UIMaster extends EventTarget {
 		this.innerSetSize(Math.floor(newWidth), Math.floor(newHeight), scale);
 	}
 
-	public setSize(w: number = 1280, h: number = 720, scale: number = 1): void {
-		this.fixSize = true;
-		this.innerSetSize(Math.max(this.minWidth, w), Math.max(this.minHeight, h), scale);
+	/**
+	 * Set the fixed render (design) resolution. The root keeps this logical size and is
+	 * always contain-scaled + centred to fit the current container (see designW docs).
+	 * Call again to change the render size (e.g. from the video settings); it re-fits live.
+	 */
+	public setSize(w: number = 1280, h: number = 720): void {
+		this.designW = Math.max(this.minWidth, w);
+		this.designH = Math.max(this.minHeight, h);
+		this.fitDesign();
+	}
+
+	/** Contain-fit the fixed design size into the container (scales up and down), centred. */
+	private fitDesign(): void {
+		const cw = this._div.clientWidth || this.designW;
+		const ch = this._div.clientHeight || this.designH;
+		const scale = Math.min(cw / this.designW, ch / this.designH);
+		this.innerSetSize(this.designW, this.designH, scale);
 	}
 
 	private innerSetSize(newWidth: number, newHeight: number, scale: number = 1): void {
@@ -172,74 +209,170 @@ export class UIMaster extends EventTarget {
 
 	//================================================================
 
-	private lastInputs: InputGroup | undefined;
+	/**
+	 * Drop every per-frame input while the window does not have focus (default true).
+	 *
+	 * In practice this is about gamepads: a blurred window is sent no key or mouse events, but a
+	 * pad is polled, so one resting on a button would keep walking the menus of a window nobody
+	 * is looking at. controlwrap already stops that at the source
+	 * (`ControlWrap.ignoreGamepadWhenWindowInactive`); this is the same rule at the UI end, for a
+	 * host that feeds {@link frameUpdate} from somewhere else — a replay, a network peer, its own
+	 * polling — and for anyone who wants the two switched independently.
+	 *
+	 * Set false for a UI that is *meant* to be driven unfocused (an overlay, a second display).
+	 * Mouse clicks are unaffected either way: they arrive as DOM events, and clicking a window
+	 * focuses it.
+	 */
+	public ignoreInputWhenWindowInactive: boolean = true;
 
 	public frameUpdate(inputs: InputGroup): void {
+		if (this.ignoreInputWhenWindowInactive && !isWindowActive()) return;
+		// Freeze all input while the active screen/panel plays its open/close transition
+		// (enterAni / exitAni / suspend / resume set `_inAnimation`). This short window is the
+		// point of the transition: it stops a rapid double-press from "leaking" — e.g. the
+		// second tap landing on the first button of a screen the player hasn't visually
+		// registered yet. Panels with no animation (e.g. the pause menu) never set the flag,
+		// so they stay instant and responsive.
+		if (this.activeUI?.inAnimation()) return;
+		// ui_tap / ui_repeat are one-frame values — process every frame (no deepEqual skip).
 		if (this.activeGame && this.activeUI === this.activeGame) {
 			this.activeGame.captureAllInput(inputs);
-		} else if (!deepEqual(inputs, this.lastInputs)) {
-			if (inputs.ui.ui_tap.length > 0) {
-				if (this.hideMouseWhenKeyPress) {
-					this.rootElement.classList.add('hideMouse');
-				}
-			}
-			if (this.activeComponent) {
-				let target: UIChild = this.activeComponent;
-				let captured = target.captureInput(inputs.ui);
-				while (!captured) {
-					const parent = target.getParent();
-					if (parent && isUIChild(parent)) {
-						target = parent as unknown as UIChild;
-						captured = target.captureInput(inputs.ui);
-					} else {
-						break;
-					}
-				}
-				if (captured) return;
-			} else {
-				if (this.activeUI && inputs.ui.ui_tap.length > 0) {
-					this.activeUI.findAndActiveFirstSelectable();
-				}
-				if (this.activeChild) {
-					let captured = this.activeChild.captureInput(inputs.ui);
-					let target: UIChild = this.activeChild;
-					while (!captured) {
-						const parent = target.getParent();
-						if (parent && isUIChild(parent)) {
-							target = parent as unknown as UIChild;
-							captured = target.captureInput(inputs.ui);
-						} else {
-							break;
-						}
-					}
-					if (captured) return;
-				}
-			}
-			if (this.activeUI) {
-				this.activeUI.captureAllInput(inputs);
-				this.activeUI.captureInput(inputs.ui);
-			}
-			this.lastInputs = inputs;
+			return;
+		}
+		if (inputs.ui.ui_tap.length > 0 && this.hideMouseWhenKeyPress) {
+			this.rootElement.classList.add('hideMouse');
+		}
+		if (this.routeUIInput(inputs.ui)) return;
+		if (this.activeUI) {
+			this.activeUI.captureAllInput(inputs);
+			this.activeUI.captureInput(inputs.ui);
 		}
 	}
 
-	private changeInputType(e: any) {
-		console.log('changeInputType', e.buttonLayout);
+	/**
+	 * Hand one UI input to the current selection and let it bubble up its parents. Shared by
+	 * the per-frame path and the synthetic path ({@link sendUIInput}), so a click on a control
+	 * hint walks exactly the chain a real key/button press walks. True = something consumed it.
+	 */
+	private routeUIInput(ui: Input): boolean {
+		// A selection that has left the DOM is as dead as no selection at all: it has no parent
+		// left to bubble an unhandled press to, so every button would fall into the void. Drop
+		// it, and let the no-selection path below re-seat the cursor on the next press.
+		if (this._activeComponent && !this._activeComponent.isConnected) {
+			this.setActiveComponent(undefined);
+		}
+		if (this._activeComponent) return this.bubbleInput(this._activeComponent, ui);
+		// Pressing something with nothing selected: either the screen has just appeared and
+		// has yet to seat its cursor, or a selection went missing. Either way, re-seat one
+		// (recoverActiveComponent shouts if it had to rescue a screen that *did* have a
+		// selectable) so the press isn't silently eaten.
+		if (this.activeUI && ui.ui_tap.length > 0) {
+			this.recoverActiveComponent('a button was pressed with nothing selected', this._hadActive);
+		}
+		// Same rule for the fallback: it is the deepest cursor child *of the active UI*, so one
+		// left over from the screen underneath is not a target — bubbling into it would walk the
+		// menu behind an open modal. A screen with genuinely nothing to select (a device picker
+		// waiting for a button press) must stay at "nothing is selected" and let the press fall
+		// through to its own captureInput.
+		if (this.activeChild && !this.ownsChild(this.activeChild)) {
+			this.activeChild = undefined;
+			debugOverlay.update('activeChild', undefined);
+		}
+		if (this.activeChild) return this.bubbleInput(this.activeChild, ui);
+		return false;
 	}
+
+	/** True when `child` is still in the DOM and belongs to the active screen/panel. */
+	private ownsChild(child: UIChild): boolean {
+		return child.isConnected && child.getRoot() === this.activeUI;
+	}
+
+	/** Feed `ui` to `from`, then to each parent up the chain until one captures it. */
+	private bubbleInput(from: UIChild, ui: Input): boolean {
+		let target: UIChild = from;
+		let captured = target.captureInput(ui);
+		while (!captured) {
+			const parent = target.getParent();
+			if (parent && isUIChild(parent)) {
+				target = parent as unknown as UIChild;
+				captured = target.captureInput(ui);
+			} else {
+				break;
+			}
+		}
+		return captured;
+	}
+
+	//synthetic input (mouse-driven hints, scripted presses)====================
+	// A control hint ("Enter — Confirm") is also a mouse target: clicking it must do exactly
+	// what the named button does. Rather than have every screen grow a parallel click API, the
+	// click is turned back into a one-frame UI input and routed like any other press.
+
+	private static tapInput(button: string): Input {
+		return { ui_tap: [button], ui_pressing: [], ui_repeat: [] };
+	}
+
+	private static emptyInput(): Input {
+		return { ui_tap: [], ui_pressing: [], ui_repeat: [] };
+	}
+
+	/** Route a synthetic UI input as if it had arrived this frame. True = something took it. */
+	public sendUIInput(ip: Input): boolean {
+		if (this.activeUI?.inAnimation()) return false;
+		if (this.routeUIInput(ip)) return true;
+		return this.activeUI ? this.activeUI.captureInput(ip) : false;
+	}
+
+	/** Send one UI button tap by name (`'confirm'`, `'cancel'`, `'up'`, …). */
+	public sendUITap(button: string): boolean {
+		return this.sendUIInput(UIMaster.tapInput(button));
+	}
+
+	/**
+	 * Send a tap as if it came from *a player's* controller, for screens that read
+	 * `ips.player[i]` directly instead of using the cursor (a lobby where every pad acts on its
+	 * own seat). Defaults to the main controller — the one whoever is holding the mouse used
+	 * to start the game. False when there is no such controller or no screen to take it.
+	 */
+	public sendPlayerTap(button: string, controllerIndex?: number): boolean {
+		if (!this.activeUI || this.activeUI.inAnimation()) return false;
+		const index = controllerIndex ?? ControlWrap.getInstance().mainControllerIndex;
+		if (index === undefined || index < 0) return false;
+		return this.activeUI.captureAllInput({
+			[InputSource.ui]: UIMaster.emptyInput(),
+			[InputSource.system]: UIMaster.emptyInput(),
+			[InputSource.player]: { [index]: UIMaster.tapInput(button) },
+		});
+	}
+
+	private changeInputType = (e: { buttonLayout?: unknown }): void => {
+		debugLog('changeInputType', e.buttonLayout);
+	};
 
 	public hideMouseWhenKeyPress: boolean = true;
 
-	private mouseChange(_e: MouseEvent) {
+	private mouseChange(_e: MouseEvent): void {
 		if (this.hideMouseWhenKeyPress) {
 			this.rootElement.classList.remove('hideMouse');
 		}
+	}
+
+	/**
+	 * Suppress the browser's native right-click menu inside the UI root by default, so a
+	 * right-click is free to act as a UI gesture (see DguElement.onContext). Set to false
+	 * to let the native menu through. Element-level onContext handlers still run either way.
+	 */
+	public disableContextMenu: boolean = true;
+
+	private onContextMenu(e: MouseEvent): void {
+		if (this.disableContextMenu) e.preventDefault();
 	}
 
 	//================================================================
 
 	private activeUI?: UIParentRoot;
 	private activeChild?: UIChild;
-	private activeComponent?: UISelectable;
+	private _activeComponent?: UISelectable;
 
 	private activeBG?: UI;
 	private activeGame?: UIParentRoot;
@@ -249,22 +382,42 @@ export class UIMaster extends EventTarget {
 
 	private breadCrumb: UIParentRoot[] = [];
 
+	/**
+	 * The control the cursor is on, if any. Read it to describe the selection — that is what a
+	 * help-hint bar does; pair it with the `activeComponent` event to follow the cursor.
+	 */
+	public get activeComponent(): UISelectable | undefined {
+		return this._activeComponent;
+	}
+
+	/** Fired on every selection change (`detail.component`, undefined when it was cleared). */
+	private emitActiveComponent(): void {
+		this.dispatchEvent(
+			new CustomEvent('activeComponent', { detail: { component: this._activeComponent } })
+		);
+	}
+
 	//================================================================
 
-	public async showMain(ui?: UIParentRoot) {
+	public async showMain(ui?: UIParentRoot): Promise<void> {
 		if (ui === this.activeMain) return;
 		await this.closeMain();
 		await this.appendMain(ui);
 	}
 
-	private async closeMain() {
+	private async closeMain(): Promise<void> {
 		if (this.activeMain) {
-			await this.activeMain.suspend();
+			// suspendOnExit screens (menus) are kept hidden so they resume cheaply; others
+			// (e.g. a running game holding a canvas/ticker) are torn down via exitAni so they
+			// don't linger in the DOM and leak resources across navigations.
+			const keep = (this.activeMain.constructor as { suspendOnExit?: boolean }).suspendOnExit ?? false;
+			if (keep) await this.activeMain.suspend();
+			else await this.activeMain.exitAni();
 		}
 		this.activeMain = undefined;
 	}
 
-	private async appendMain(ui?: UIParentRoot) {
+	private async appendMain(ui?: UIParentRoot): Promise<void> {
 		this.activeMain = ui;
 		if (ui) {
 			this.layers['main'].appendChild(ui);
@@ -273,7 +426,7 @@ export class UIMaster extends EventTarget {
 		}
 	}
 
-	public async showBG(ui?: UI) {
+	public async showBG(ui?: UI): Promise<void> {
 		if (this.activeBG) {
 			await this.activeBG.exitAni();
 		}
@@ -284,7 +437,7 @@ export class UIMaster extends EventTarget {
 		}
 	}
 
-	public async showFG(ui?: UI) {
+	public async showFG(ui?: UI): Promise<void> {
 		if (this.activeFG) {
 			await this.activeFG.exitAni();
 		}
@@ -295,7 +448,7 @@ export class UIMaster extends EventTarget {
 		}
 	}
 
-	public async showPanel(panel: UIPanel) {
+	public async showPanel(panel: UIPanel): Promise<void> {
 		if (this.activePanels.indexOf(panel) >= 0) {
 			throw new Error('panel already exist');
 		}
@@ -305,7 +458,7 @@ export class UIMaster extends EventTarget {
 		await panel.enterAni();
 	}
 
-	public async closedPanel(panel: UIPanel) {
+	public async closedPanel(panel: UIPanel): Promise<void> {
 		const id = this.activePanels.indexOf(panel);
 		if (id == this.activePanels.length - 1) {
 			this.activePanels.pop();
@@ -317,19 +470,19 @@ export class UIMaster extends EventTarget {
 		}
 	}
 
-	public async closeAllPanel() {
+	public async closeAllPanel(): Promise<void> {
 		await Promise.all(this.activePanels.map((panel) => panel.close()));
 		this.findActiveUI();
 	}
 
-	public async closeLastPanel() {
+	public async closeLastPanel(): Promise<void> {
 		if (this.activePanels.length > 0) {
 			await this.activePanels.pop()!.close();
 		}
 		this.findActiveUI();
 	}
 
-	public async next(ui: UIParentRoot) {
+	public async next(ui: UIParentRoot): Promise<void> {
 		this.breadCrumb.push(this.activeUI!);
 		await this.activeUI?.suspend();
 
@@ -344,46 +497,142 @@ export class UIMaster extends EventTarget {
 		await ui.enterAni();
 	}
 
-	public async back() {
+	public async back(): Promise<void> {
 		if (this.breadCrumb.length == 0 || !this.activeUI) return;
-		await this.activeUI?.exitAni();
-
-		if (this.breadCrumb.length > 0) {
-			this.setActiveUI(this.breadCrumb.pop()!);
-		} else {
-			this.setActiveUI(this.activeMain!);
-		}
-		await this.activeUI?.resume();
+		await this.activeUI.exitAni();
+		this.setActiveUI(this.breadCrumb.pop()!);
+		await this.activeUI.resume();
 	}
 
 	//================================================================
 
-	public findActiveUI() {
+	public findActiveUI(): void {
 		if (this.activePanels.length > 0) {
 			this.setActiveUI(this.activePanels[this.activePanels.length - 1]);
 		} else if (this.activeMain) {
 			this.setActiveUI(this.activeMain);
 		} else {
-			console.error('no activeUI');
+			debugLog('no activeUI');
 		}
 	}
 
-	private setActiveUI(ui: UIParentRoot) {
+	private setActiveUI(ui: UIParentRoot): void {
 		if (this.activeUI && this.activeUI != ui) {
 			this.activeUI.classList.add('nonActive');
 		}
 		this.setActiveComponent(undefined);
+		// The cursor-child fallback belongs to the screen we are leaving; carrying it across would
+		// let a modal with nothing selectable steer the menu underneath it.
+		this.activeChild = undefined;
+		this._hadActive = false; // a fresh screen has yet to seat its first selection
 		this.activeUI = ui;
 		this.activeUI.classList.remove('nonActive');
+		debugOverlay.update('setActiveUI', ui.tagName);
 
-		const result = this.activeUI.findAndActiveFirstSelectable();
-		this.setActiveComponent(result);
+		this.ensureActiveComponent(ui);
+		this.setActiveChild(); // re-derive the fallback from the screen we just moved to
 	}
 
-	private setActiveChild() {
+	/**
+	 * Activate the first selectable of a freshly-shown UI so keyboard/gamepad users see a
+	 * default selection immediately — without having to press a direction first. A just-shown
+	 * panel renders its children on a later microtask, so a synchronous attempt finds nothing;
+	 * we retry across a few frames until the (possibly nested) children exist, then stop. Aborts
+	 * if navigation moved on or a selection already landed (e.g. the mouse hovered something).
+	 */
+	private ensureActiveComponent(ui: UIParentRoot, tries: number = 0): void {
+		if (this.activeUI !== ui) return;
+		if (this._activeComponent) return;
+		const found = ui.findAndActiveFirstSelectable();
+		if (found) {
+			this.setActiveComponent(found);
+			return;
+		}
+		if (tries < 8) requestAnimationFrame(() => this.ensureActiveComponent(ui, tries + 1));
+	}
+
+	/**
+	 * Seat a selection on `root` if it is the active UI and has none — called by every parent
+	 * after it re-renders (see DguParent.updated).
+	 *
+	 * The retry loop above gives up after a few frames, which is right for "the children have
+	 * not rendered yet" but wrong for the other way a screen ends up with no selection: it was
+	 * shown with nothing selectable in it at all, and grew its first control later. A device
+	 * list waiting for a device, a panel that swaps its whole body for a second view — both are
+	 * legitimately empty for as long as they are empty, and both must take the cursor the moment
+	 * they are not. Cheap: it is a re-render hook and it returns immediately in the normal case,
+	 * where something is already selected.
+	 */
+	public seatSelectionIfEmpty(root: unknown): void {
+		const ui = this.activeUI;
+		if (!ui || this._activeComponent) return;
+		// Only the active screen's own subtree: a background screen re-rendering behind a modal
+		// is not a reason to move the cursor into it.
+		if (root !== ui && !(root instanceof Node && ui.contains(root))) return;
+		const found = ui.findAndActiveFirstSelectable();
+		if (found) this.setActiveComponent(found);
+	}
+
+	private _recovering = false;
+	/** Has the current activeUI ever held a selection? Tells a lost one from a not-yet-seated one. */
+	private _hadActive = false;
+
+	/**
+	 * Last-ditch repair for "nothing is selected". With no activeComponent the whole
+	 * keyboard/gamepad path is dead — every press is a no-op and the player is stuck with the
+	 * mouse — so rather than staying wedged we rebuild the cursor tree (which drops entries a
+	 * re-render detached) and re-seat the selection on whatever the active screen can still
+	 * select.
+	 *
+	 * `report` is set by callers whose situation can only be a bug (a cursor pointing at a
+	 * detached element, or a screen that had a selection and lost it); those get a
+	 * console.error naming the cause, because this is a safety net, not a supported path. A
+	 * screen that simply hasn't seated its first selection yet is re-seated quietly.
+	 */
+	private recoverActiveComponent(why: string, report: boolean = true): boolean {
+		const ui = this.activeUI;
+		if (!ui || this._recovering) return false;
+		this._recovering = true;
+		try {
+			// keeps every still-valid cursor, re-seats the ones pointing at detached elements
+			ui.autoFindCursor();
+			const found = ui.findAndActiveFirstSelectable();
+			if (!found) {
+				// no selectable at all is a legitimate state (a screen of plain content), so
+				// this one is never an error — just say so for anyone watching with debug on.
+				debugLog('recoverActiveComponent: nothing selectable in', ui.tagName, '—', why);
+				return false;
+			}
+			if (report) {
+				console.error(
+					`[domgameui] activeComponent was lost (${why}) in <${ui.tagName.toLowerCase()}>; ` +
+						`forced the selection onto <${found.tagName.toLowerCase()}> to keep the UI usable.`
+				);
+			}
+			this.setActiveComponent(found);
+			return true;
+		} finally {
+			this._recovering = false;
+		}
+	}
+
+	/**
+	 * Whether the active screen wants full game input this frame. False whenever a panel is
+	 * open (e.g. the pause menu) or the active screen isn't a game — so the app loop can call
+	 * `cw.update(true)` (UI-only) and the game is not driven while a menu has focus. A screen
+	 * opts in by implementing `wantsGameInput(): boolean` (e.g. GameScreen returns !paused).
+	 */
+	public wantGameInput(): boolean {
+		if (this.activePanels.length > 0) return false;
+		const ui = this.activeUI as unknown as { wantsGameInput?: () => boolean } | undefined;
+		return typeof ui?.wantsGameInput === 'function' ? ui.wantsGameInput() : false;
+	}
+
+	private setActiveChild(): void {
 		setTimeout(() => {
 			if (!this.activeUI) {
 				this.activeChild = undefined;
+				debugOverlay.update('activeChild', this.activeChild);
 				return;
 			}
 
@@ -396,21 +645,29 @@ export class UIMaster extends EventTarget {
 					currChild = (currChild as unknown as UIParent).cursorChild!;
 				}
 				this.activeChild = currChild;
-				return;
+				debugOverlay.update('activeChild', this.activeChild.tagName);
 			}
-
-			this.activeChild = undefined;
 		});
 	}
 
 	public setActiveComponent(com?: UISelectable): boolean {
-		if (this.activeComponent === com) return true;
-		if (this.activeComponent) {
-			this.activeComponent.active = false;
+		if (this._activeComponent === com) return true;
+		// A detached element can only come from a cursor that outlived its DOM (a container
+		// whose cached children a parent's re-render invalidated). Refuse it *before* letting
+		// go of the current selection, and repair the cursor — accepting it would leave
+		// activeComponent undefined, i.e. a UI where no button does anything.
+		if (com && com.isConnected === false) {
+			this.recoverActiveComponent(`<${com.tagName.toLowerCase()}> is no longer in the DOM`);
+			return false;
 		}
-		if (!com || com.isConnected === false) {
-			this.activeComponent = undefined;
+		if (this._activeComponent) {
+			this._activeComponent.active = false;
+		}
+		if (!com) {
+			this._activeComponent = undefined;
+			debugOverlay.update('activeComponent', undefined);
 			this.setActiveChild();
+			this.emitActiveComponent();
 			return true;
 		}
 		const comRoot = com.getRoot();
@@ -419,15 +676,19 @@ export class UIMaster extends EventTarget {
 		} else if (this.activeUI != comRoot) {
 			return false;
 		}
-		this.activeComponent = com;
+		this._activeComponent = com;
+		this._hadActive = true;
+		debugOverlay.update('activeComponent', com.tagName + ',' + com.innerHTML);
+		this.emitActiveComponent();
 		return true;
 	}
 
-	public removeIfActive(com: UIChild) {
+	public removeIfActive(com: UIChild): void {
 		if (this.activeChild === com) {
 			this.activeChild = undefined;
+			debugOverlay.update('activeChild', this.activeChild);
 		}
-		if (this.activeComponent === com) {
+		if (this._activeComponent === com) {
 			this.setActiveComponent(undefined);
 		}
 		if (isUIParent(com)) {
@@ -436,7 +697,7 @@ export class UIMaster extends EventTarget {
 			});
 		}
 		if (!com.isConnected) {
-			com.destory();
+			(com as unknown as { destroy(): void }).destroy();
 		}
 	}
 }

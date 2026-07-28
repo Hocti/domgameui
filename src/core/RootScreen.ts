@@ -1,8 +1,5 @@
-import { LitElement } from 'lit';
-
-export class RootScreen extends LitElement {
-  static readonly tag = 'dgu-root';
-  protected createRenderRoot(): HTMLElement { return this; }
+export class RootScreen extends HTMLElement {
+	static readonly tag = 'dgu-root';
 }
 
 if (!customElements.get(RootScreen.tag)) customElements.define(RootScreen.tag, RootScreen);
