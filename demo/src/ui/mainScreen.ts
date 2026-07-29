@@ -166,12 +166,12 @@ export default class MainScreen extends DguScreen {
 			${this._phase === 0
 				? html`<dgu-layer name="logos" class="bg-neutral-700">
 						<img
-							class="m-auto w-full max-h-[50vmin] object-contain pointer-events-none"
+							class="m-auto w-full max-h-[calc(50*var(--rootS))] object-contain pointer-events-none"
 							src="https://lit.dev/images/logo.svg"
 							name="logo1"
 						/>
 						<img
-							class="m-auto w-full max-h-[50vmin] object-contain pointer-events-none hidden"
+							class="m-auto w-full max-h-[calc(50*var(--rootS))] object-contain pointer-events-none hidden"
 							src="https://www.w3.org/html/logo/badge/html5-badge-h-solo.png"
 							name="logo2"
 						/>

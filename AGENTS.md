@@ -64,6 +64,24 @@ for screens/panels; `DguContainer` adds the UIChild methods to become a containe
    visibility observer on purpose.
 3. **No Tailwind / CSS framework in `src/`.** Only functional CSS (baseStyles). Visual styling lives in
    the app / `templates/` (templates may use Tailwind — they get copied into the app).
+4. **Never `vw` / `vh` / `vmin` / `vmax` inside the UI** (`src/`, `templates/`, `demo/`, and every app
+   screen). The UI area is not the browser viewport: `UIMaster.onResize` letterboxes it
+   (`minRatio`/`maxRatio`), may render it *larger* than the window and scale it down, and in `fixSize`
+   mode gives it a fixed design resolution centred in the container. `90vh` therefore routinely
+   resolves taller than the whole UI box — the element overflows the area with no way to scroll to it.
+   Use the DGU units UIMaster writes on the root instead:
+
+   | instead of | use | = |
+   |---|---|---|
+   | `100vw` / `100vh` | `var(--rootWidth)` / `var(--rootHeight)` | full UI size |
+   | `92vw` | `calc(92 * var(--rootW))` — or `size.w(92)` | 1% of UI width |
+   | `92vh` | `calc(92 * var(--rootH))` — or `size.h(92)` | 1% of UI height |
+   | `50vmin` / `50vmax` | `calc(50 * var(--rootS))` / `calc(50 * var(--rootL))` — or `size.s/l` | 1% of short / long side |
+
+   `size` (`src/util/size.ts`) is exported from the package for building the string in TS;
+   in Tailwind write the `calc()` as an arbitrary value (`max-h-[calc(92*var(--rootH))]`).
+   `%`, `rem` and `em` stay fine — they resolve inside the scaled root. Viewport units are only
+   correct *outside* the root: the shell's `#app` container, and `position:fixed` dev overlays.
 
 ## Writing a component
 

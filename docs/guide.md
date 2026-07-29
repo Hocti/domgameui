@@ -61,7 +61,13 @@ property 並 `requestUpdate`。boolean attribute「存在 = true」。
   亦會 `seatSelectionIfEmpty` — 一個出場時本身冇嘢揀（等緊駁機嘅 device list、換 view 嘅 panel）
   嘅 screen，長出第一個 control 嗰刻就會攞到 cursor
 - responsive：`onResize` 按 `minRatio/maxRatio/minWidth/minHeight` 算 letterbox + scale，寫入
-  `--rootWidth/--rootHeight/--rootS/--rootL/--rootFontsize` CSS 變數（用 `util/size.ts` 嘅 `s/l/w/h`）
+  `--rootWidth/--rootHeight/--rootW/--rootH/--rootS/--rootL/--rootFontsize` CSS 變數
+- **UI 入面唔可以用 `vw/vh/vmin/vmax`**：UI 區域唔係 browser viewport（有 letterbox、可能大過個
+  window 再 scale 落去、fixSize 模式仲要係固定 design 解像度），所以 `90vh` 好容易大過成個 UI 區域，
+  溢出嗰截係 scroll 唔到嘅。改用 `--rootW/--rootH/--rootS/--rootL`（各自 = 1% 闊 / 高 / 短邊 / 長邊）：
+  `calc(92 * var(--rootH))` 等於原本想要嘅 `92vh`；TS 入面可以用 package export 嘅 `size.s/l/w/h`
+  （`util/size.ts`）。`%`/`rem`/`em` 冇問題。只有 root 之外（shell 個 `#app`、`position:fixed` 嘅
+  debug overlay）先可以用 viewport unit
 
 **DguControl ↔ UIMaster 解耦**：`core/activeComponent.ts` 係一個 bridge，UIMaster 喺 constructor
 `setActiveComponentHost(this)`。冇 host（例如 unit test）時 control 照可以 `active`，只係唔通知。

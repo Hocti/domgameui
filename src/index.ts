@@ -7,6 +7,8 @@ export { setDebug, isDebug } from './core/debug';
 // Cursor-state tracking (active screen / child / component). Hidden by default — read
 // `debugOverlay.entries()` into your own dev overlay, or `show()` the built-in table.
 export * as debugOverlay from './util/debugOverlay';
+// UI-area size units — `size.h(92)` etc. instead of vh/vw (see util/size.ts).
+export * as size from './util/size';
 
 export {
 	DguControl,

@@ -169,8 +169,17 @@ export class UIMaster extends EventTarget implements ActiveComponentHost {
 		this._fontsize = Math.min(newWidth / this.minWidth, newHeight / this.minHeight) * this.fontSizeOnMin;
 
 		if (this.rootElement) {
+			// The UI area is *not* the browser viewport: it is letterboxed (minRatio/maxRatio),
+			// possibly larger than the window and scaled down, and in fixSize mode it is a fixed
+			// design resolution centred in the container. So vw/vh/vmin/vmax are always wrong
+			// inside the UI — these variables are their replacements. --rootWidth/--rootHeight are
+			// the full size; --rootW/--rootH/--rootS/--rootL are 1% of width / height / short side
+			// / long side, i.e. drop-in stand-ins for 1vw / 1vh / 1vmin / 1vmax
+			// (`calc(92 * var(--rootH))` where you would have written `92vh`).
 			this.rootElement.style.setProperty('--rootWidth', newWidth + 'px');
 			this.rootElement.style.setProperty('--rootHeight', newHeight + 'px');
+			this.rootElement.style.setProperty('--rootW', newWidth / 100 + 'px');
+			this.rootElement.style.setProperty('--rootH', newHeight / 100 + 'px');
 			this.rootElement.style.setProperty('--rootS', Math.min(newHeight, newWidth) / 100 + 'px');
 			this.rootElement.style.setProperty('--rootL', Math.max(newHeight, newWidth) / 100 + 'px');
 			this.rootElement.style.setProperty('--rootFontsize', this._fontsize + 'px');
