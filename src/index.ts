@@ -26,6 +26,7 @@ export {
 export {
 	DguParent,
 	DguContainer,
+	DguPartition,
 	DguListContainer,
 	DguMenuList,
 	DguHoriContainer,
@@ -35,6 +36,12 @@ export {
 	DguScreen,
 	DguPanel,
 } from './containers';
+export type { PartitionOwner } from './containers';
+
+// Multi-cursor identity (§14 of docs/multiplayer-ui-plan.html) — participant registry and the
+// ambient "who is doing this right now" context every cursor-slot getter/setter reads.
+export { PRIMARY, currentParticipant, withParticipant, ParticipantRegistry } from './core/participants';
+export type { ParticipantId, Participant } from './core/participants';
 export type {
 	TabSwitchType,
 	TabRenderCtx,

@@ -4,11 +4,23 @@ import { removeElementWithIndex } from '../util/misc';
 import { isDebug, debugLog } from './debug';
 import { setActiveComponentHost, type ActiveComponentHost } from './activeComponent';
 import { ensureBaseStyles } from './baseStyles';
+import {
+	ParticipantRegistry,
+	PRIMARY,
+	currentParticipant,
+	withParticipant,
+	type Participant,
+	type ParticipantId,
+} from './participants';
 import './RootScreen';
 import './Layer';
 import * as debugOverlay from '../util/debugOverlay';
 
 const LAYER_NAMES = ['bg', 'game', 'main', 'panel', 'fg'] as const;
+
+/** One participant's share of the state `_activeComponent`/`activeChild`/`_hadActive` hold for
+ * the single-participant path — see the `participants` field on `UIMaster`. */
+type ParticipantCursor = { component?: UISelectable; child?: UIChild; hadActive: boolean };
 
 export class UIMaster extends EventTarget implements ActiveComponentHost {
 	//static================================================================
@@ -251,11 +263,36 @@ export class UIMaster extends EventTarget implements ActiveComponentHost {
 		if (inputs.ui.ui_tap.length > 0 && this.hideMouseWhenKeyPress) {
 			this.rootElement.classList.add('hideMouse');
 		}
+		// §25 of the multiplayer UI plan: an explicit early-out, not a claim that the
+		// per-participant path "happens to" behave the same at one participant. Below this branch
+		// nothing changed — every statement is the one that ran before this feature existed.
+		if (this.participants.size > 1) {
+			this.frameUpdateMultiSeat(inputs);
+			return;
+		}
 		if (this.routeUIInput(inputs.ui)) return;
 		if (this.activeUI) {
 			this.activeUI.captureAllInput(inputs);
 			this.activeUI.captureInput(inputs.ui);
 		}
+	}
+
+	/**
+	 * §15.4: one local participant at a time, each fed *their own* controller's `ui_tap`/
+	 * `ui_repeat` (already split out by controlwrap — see `ControlWrap.flushInner`), routed
+	 * through the per-participant cursor state in {@link cursors} rather than the single
+	 * `_activeComponent`/`activeChild` fields the code above uses. `inputs.ui` (the merged
+	 * channel) is deliberately not read here: there is no one meaningful "the" cursor input once
+	 * more than one seat is live.
+	 */
+	private frameUpdateMultiSeat(inputs: InputGroup): void {
+		for (const p of this.participants.local()) {
+			if (p.controllerIndex === undefined) continue;
+			const ip = inputs.player[p.controllerIndex];
+			if (!ip) continue;
+			withParticipant(p.id, () => this.routeUIInputFor(p.id, ip));
+		}
+		if (this.activeUI) this.activeUI.captureAllInput(inputs);
 	}
 
 	/**
@@ -392,11 +429,53 @@ export class UIMaster extends EventTarget implements ActiveComponentHost {
 	private breadCrumb: UIParentRoot[] = [];
 
 	/**
+	 * Who exists (§14 of the multiplayer UI plan). Empty/one entry ⇒ every method above and
+	 * below keeps using `_activeComponent`/`activeChild` exactly as it always has — see the
+	 * `participants.size > 1` branches in `frameUpdate`, `setActiveUI`, `setActiveComponent` and
+	 * `removeIfActive`, the only four places that ever look at this.
+	 */
+	public readonly participants = new ParticipantRegistry();
+	private cursors = new Map<ParticipantId, ParticipantCursor>();
+
+	private cursorSlot(pid: ParticipantId): ParticipantCursor {
+		let c = this.cursors.get(pid);
+		if (!c) {
+			c = { hadActive: false };
+			this.cursors.set(pid, c);
+		}
+		return c;
+	}
+
+	/** Register a participant and seat them once the active screen has something selectable. */
+	public addParticipant(p: Participant): void {
+		this.participants.add(p);
+		if (this.activeUI) this.ensureActiveComponentFor(p.id, this.activeUI);
+	}
+
+	/** Forget a participant (§22.1), releasing whatever they had selected first. */
+	public removeParticipant(pid: ParticipantId): void {
+		const c = this.cursors.get(pid);
+		if (c?.component) withParticipant(pid, () => (c.component!.active = false));
+		this.cursors.delete(pid);
+		this.participants.remove(pid);
+	}
+
+	/** The control a specific participant's cursor is on, if any. */
+	public componentOf(pid: ParticipantId): UISelectable | undefined {
+		return this.cursors.get(pid)?.component;
+	}
+
+	/**
 	 * The control the cursor is on, if any. Read it to describe the selection — that is what a
 	 * help-hint bar does; pair it with the `activeComponent` event to follow the cursor.
+	 *
+	 * Once more than one participant exists this reports **PRIMARY only** — the old single-player
+	 * meaning, preserved on purpose (§15.3) so a help-hint bar never has to know multi-cursor
+	 * exists. Use {@link componentOf} for anyone else's selection.
 	 */
 	public get activeComponent(): UISelectable | undefined {
-		return this._activeComponent;
+		if (this.participants.size <= 1) return this._activeComponent;
+		return this.cursors.get(PRIMARY)?.component;
 	}
 
 	/** Fired on every selection change (`detail.component`, undefined when it was cleared). */
@@ -404,6 +483,19 @@ export class UIMaster extends EventTarget implements ActiveComponentHost {
 		this.dispatchEvent(
 			new CustomEvent('activeComponent', { detail: { component: this._activeComponent } })
 		);
+	}
+
+	/**
+	 * The per-participant equivalent of `emitActiveComponent` above, used only once
+	 * `participants.size > 1`. Also re-fires the plain `'activeComponent'` event when `pid` is
+	 * `PRIMARY`, so anything already listening for it (a help-hint bar) keeps working unchanged.
+	 */
+	private emitParticipantCursor(pid: ParticipantId): void {
+		const component = this.cursors.get(pid)?.component;
+		this.dispatchEvent(new CustomEvent('participantCursor', { detail: { pid, component } }));
+		if (pid === PRIMARY) {
+			this.dispatchEvent(new CustomEvent('activeComponent', { detail: { component } }));
+		}
 	}
 
 	//================================================================
@@ -529,17 +621,37 @@ export class UIMaster extends EventTarget implements ActiveComponentHost {
 		if (this.activeUI && this.activeUI != ui) {
 			this.activeUI.classList.add('nonActive');
 		}
-		this.setActiveComponent(undefined);
-		// The cursor-child fallback belongs to the screen we are leaving; carrying it across would
-		// let a modal with nothing selectable steer the menu underneath it.
-		this.activeChild = undefined;
-		this._hadActive = false; // a fresh screen has yet to seat its first selection
+		if (this.participants.size > 1) {
+			// Every participant loses its selection on a screen change — `activeUI` is
+			// deliberately the one thing that stays shared/un-namespaced (§15.3: everyone is
+			// always on the same screen), so this is the multi-participant equivalent of the
+			// three single-value resets below, done once per participant instead of once.
+			for (const p of this.participants.local()) {
+				this.setActiveComponentFor(p.id, undefined);
+				const c = this.cursorSlot(p.id);
+				c.child = undefined;
+				c.hadActive = false;
+			}
+		} else {
+			this.setActiveComponent(undefined);
+			// The cursor-child fallback belongs to the screen we are leaving; carrying it across would
+			// let a modal with nothing selectable steer the menu underneath it.
+			this.activeChild = undefined;
+			this._hadActive = false; // a fresh screen has yet to seat its first selection
+		}
 		this.activeUI = ui;
 		this.activeUI.classList.remove('nonActive');
 		debugOverlay.update('setActiveUI', ui.tagName);
 
-		this.ensureActiveComponent(ui);
-		this.setActiveChild(); // re-derive the fallback from the screen we just moved to
+		if (this.participants.size > 1) {
+			for (const p of this.participants.local()) {
+				this.ensureActiveComponentFor(p.id, ui);
+				this.setActiveChildFor(p.id);
+			}
+		} else {
+			this.ensureActiveComponent(ui);
+			this.setActiveChild(); // re-derive the fallback from the screen we just moved to
+		}
 	}
 
 	/**
@@ -660,6 +772,7 @@ export class UIMaster extends EventTarget implements ActiveComponentHost {
 	}
 
 	public setActiveComponent(com?: UISelectable): boolean {
+		if (this.participants.size > 1) return this.setActiveComponentFor(currentParticipant(), com);
 		if (this._activeComponent === com) return true;
 		// A detached element can only come from a cursor that outlived its DOM (a container
 		// whose cached children a parent's re-render invalidated). Refuse it *before* letting
@@ -693,6 +806,10 @@ export class UIMaster extends EventTarget implements ActiveComponentHost {
 	}
 
 	public removeIfActive(com: UIChild): void {
+		if (this.participants.size > 1) {
+			this.clearFromAllParticipants(com);
+			return;
+		}
 		if (this.activeChild === com) {
 			this.activeChild = undefined;
 			debugOverlay.update('activeChild', this.activeChild);
@@ -704,6 +821,139 @@ export class UIMaster extends EventTarget implements ActiveComponentHost {
 			(com as unknown as UIParent).getChildren().forEach((child: UIChild) => {
 				this.removeIfActive(child);
 			});
+		}
+		if (!com.isConnected) {
+			(com as unknown as { destroy(): void }).destroy();
+		}
+	}
+
+	//multi-participant (§14-21 of the multiplayer UI plan)========================
+	// Everything below is additive: none of it runs, and none of the state above is read by it,
+	// unless `participants.size > 1`. It is a parallel implementation of the routing/selection
+	// methods above it, not a generalisation of them — see the review discussion that settled on
+	// this shape over converting `_activeComponent`/`activeChild` into computed properties.
+
+	/** Per-participant equivalent of `routeUIInput` — same control flow, `cursors.get(pid)`
+	 * instead of `_activeComponent`/`activeChild`. Reuses `bubbleInput`/`ownsChild` as-is: neither
+	 * touches single-participant state, both are pure functions of what's passed in. */
+	private routeUIInputFor(pid: ParticipantId, ui: Input): boolean {
+		const c = this.cursorSlot(pid);
+		if (c.component && !c.component.isConnected) {
+			this.setActiveComponentFor(pid, undefined);
+		}
+		if (c.component) return this.bubbleInput(c.component, ui);
+		if (this.activeUI && ui.ui_tap.length > 0) {
+			this.recoverActiveComponentFor(pid, 'a button was pressed with nothing selected', c.hadActive);
+		}
+		if (c.child && !this.ownsChild(c.child)) {
+			c.child = undefined;
+		}
+		if (c.child) return this.bubbleInput(c.child, ui);
+		return false;
+	}
+
+	/** Per-participant equivalent of `setActiveComponent`. */
+	private setActiveComponentFor(pid: ParticipantId, com?: UISelectable): boolean {
+		return withParticipant(pid, () => {
+			const c = this.cursorSlot(pid);
+			if (c.component === com) return true;
+			if (com && com.isConnected === false) {
+				this.recoverActiveComponentFor(pid, `<${com.tagName.toLowerCase()}> is no longer in the DOM`);
+				return false;
+			}
+			if (c.component) c.component.active = false;
+			if (!com) {
+				c.component = undefined;
+				this.setActiveChildFor(pid);
+				this.emitParticipantCursor(pid);
+				return true;
+			}
+			const comRoot = com.getRoot();
+			if (!this.activeUI) this.activeUI = comRoot;
+			else if (this.activeUI != comRoot) return false;
+			c.component = com;
+			c.hadActive = true;
+			this.emitParticipantCursor(pid);
+			return true;
+		});
+	}
+
+	/** Per-participant equivalent of `recoverActiveComponent`. Shares `_recovering`: the flag
+	 * only guards against one recovery attempt re-entering itself mid-call, which can't happen
+	 * across two participants' separate top-level loop iterations. */
+	private recoverActiveComponentFor(pid: ParticipantId, why: string, report: boolean = true): boolean {
+		const ui = this.activeUI;
+		if (!ui || this._recovering) return false;
+		this._recovering = true;
+		try {
+			return withParticipant(pid, () => {
+				ui.autoFindCursor();
+				const found = ui.findAndActiveFirstSelectable();
+				if (!found) {
+					debugLog('recoverActiveComponent: nothing selectable in', ui.tagName, '—', why, 'pid', pid);
+					return false;
+				}
+				if (report) {
+					console.error(
+						`[domgameui] activeComponent was lost (${why}) in <${ui.tagName.toLowerCase()}> for participant ${pid}; ` +
+							`forced the selection onto <${found.tagName.toLowerCase()}> to keep the UI usable.`
+					);
+				}
+				this.setActiveComponentFor(pid, found);
+				return true;
+			});
+		} finally {
+			this._recovering = false;
+		}
+	}
+
+	/** Per-participant equivalent of `ensureActiveComponent`. */
+	private ensureActiveComponentFor(pid: ParticipantId, ui: UIParentRoot, tries: number = 0): void {
+		if (this.activeUI !== ui) return;
+		if (this.cursorSlot(pid).component) return;
+		const found = withParticipant(pid, () => ui.findAndActiveFirstSelectable());
+		if (found) {
+			this.setActiveComponentFor(pid, found);
+			return;
+		}
+		if (tries < 8) requestAnimationFrame(() => this.ensureActiveComponentFor(pid, ui, tries + 1));
+	}
+
+	/** Per-participant equivalent of `setActiveChild`. */
+	private setActiveChildFor(pid: ParticipantId): void {
+		setTimeout(() => {
+			withParticipant(pid, () => {
+				const c = this.cursorSlot(pid);
+				if (!this.activeUI) {
+					c.child = undefined;
+					return;
+				}
+				if (!c.child && this.activeUI.cursorChild && isUIParent(this.activeUI.cursorChild)) {
+					let currChild: UIChild = this.activeUI.cursorChild;
+					while (
+						(currChild as unknown as UIParent).cursorChild &&
+						isUIParent((currChild as unknown as UIParent).cursorChild)
+					) {
+						currChild = (currChild as unknown as UIParent).cursorChild!;
+					}
+					c.child = currChild;
+				}
+			});
+		});
+	}
+
+	/** Per-participant equivalent of `removeIfActive`'s body — clears `com` out of *every*
+	 * registered participant's slot (not just the ambient one: a component being torn down does
+	 * not know who currently has it), then destroys it exactly once, same recursion shape as the
+	 * single-participant version above. */
+	private clearFromAllParticipants(com: UIChild): void {
+		for (const p of this.participants.list()) {
+			const c = this.cursorSlot(p.id);
+			if (c.child === com) c.child = undefined;
+			if (c.component === com) this.setActiveComponentFor(p.id, undefined);
+		}
+		if (isUIParent(com)) {
+			(com as unknown as UIParent).getChildren().forEach((child: UIChild) => this.clearFromAllParticipants(child));
 		}
 		if (!com.isConnected) {
 			(com as unknown as { destroy(): void }).destroy();

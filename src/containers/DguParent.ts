@@ -1,9 +1,20 @@
 import { html, type TemplateResult } from 'lit-html';
 import { Input, InputGroup, UDLR } from 'controlwrap';
-import { UIParent, UIChild, UISelectable, nowSelectable, isUIParent, isUISelectable } from '../interface/UIInterface';
+import {
+	UIParent,
+	UIChild,
+	UISelectable,
+	nowSelectable,
+	isUIParent,
+	isUISelectable,
+	isPartitioned,
+} from '../interface/UIInterface';
 import { DguElement } from '../core/DguElement';
 import { releaseActive, seatSelectionIfEmpty } from '../core/activeComponent';
+import { currentParticipant, withParticipant, type ParticipantId } from '../core/participants';
 import { getUIChildren } from '../util/parent';
+
+type CursorSlot = { child: UIChild | undefined; index: number };
 
 /**
  * Cursor-owning base (= old UIParentBase). Implements UIParent only — it deliberately
@@ -13,9 +24,46 @@ import { getUIChildren } from '../util/parent';
  */
 export abstract class DguParent extends DguElement implements UIParent {
 	uiChildren: UIChild[] = [];
-	cursorChild: UIChild | undefined;
 	cursorSelectable: boolean = false;
-	cursorIndex: number = -1;
+
+	/**
+	 * One cursor position per participant (§15.2 of the multiplayer UI plan). `cursorChild`/
+	 * `cursorIndex` below are now getters/setters over `slots.get(currentParticipant())` instead
+	 * of plain fields, so every existing read/write site in this file (and every subclass) keeps
+	 * working completely unmodified — on the single-participant path the ambient id is always
+	 * `PRIMARY`, so it's one entry in the map instead of one pair of fields, nothing else differs.
+	 */
+	private slots = new Map<ParticipantId, CursorSlot>();
+
+	private cursorSlot(pid: ParticipantId = currentParticipant()): CursorSlot {
+		let s = this.slots.get(pid);
+		if (!s) {
+			s = { child: undefined, index: -1 };
+			this.slots.set(pid, s);
+		}
+		return s;
+	}
+
+	get cursorChild(): UIChild | undefined {
+		return this.cursorSlot().child;
+	}
+	set cursorChild(v: UIChild | undefined) {
+		this.cursorSlot().child = v;
+	}
+	get cursorIndex(): number {
+		return this.cursorSlot().index;
+	}
+	set cursorIndex(v: number) {
+		this.cursorSlot().index = v;
+	}
+
+	/** Read another participant's slot without switching the ambient context. */
+	cursorChildFor(pid: ParticipantId): UIChild | undefined {
+		return this.slots.get(pid)?.child;
+	}
+	cursorIndexFor(pid: ParticipantId): number {
+		return this.slots.get(pid)?.index ?? -1;
+	}
 
 	public loopCursor: boolean = false;
 	static ignoreX: boolean = false;
@@ -43,13 +91,20 @@ export abstract class DguParent extends DguElement implements UIParent {
 			releaseActive(this.cursorChild);
 			this.setCursor(undefined);
 		}
+		// §14.2 of the multiplayer UI plan: the ambient participant is one module-level variable,
+		// not a per-call context, so it cannot be trusted to still be `pid` once a timer fires —
+		// something else may have run (and restored it) in between. Capture it now and re-open a
+		// fresh, synchronous `withParticipant` inside the callback instead.
+		const pid = currentParticipant();
 		setTimeout(() => {
-			this.autoFindCursor();
-			// A re-render can be the moment a screen gains its first selectable — a device list
-			// that had nothing plugged in, a panel swapping one view for another. Nothing else
-			// would notice: the selection is seated when a screen is *shown*, and a screen shown
-			// empty stays empty, i.e. unusable by keyboard or gamepad.
-			seatSelectionIfEmpty(this);
+			withParticipant(pid, () => {
+				this.autoFindCursor();
+				// A re-render can be the moment a screen gains its first selectable — a device list
+				// that had nothing plugged in, a panel swapping one view for another. Nothing else
+				// would notice: the selection is seated when a screen is *shown*, and a screen shown
+				// empty stays empty, i.e. unusable by keyboard or gamepad.
+				seatSelectionIfEmpty(this);
+			});
 		});
 	}
 
@@ -120,6 +175,11 @@ export abstract class DguParent extends DguElement implements UIParent {
 			return element as UISelectable;
 		}
 		if (isUIParent(element)) {
+			// A partition that doesn't belong to the ambient participant must never receive the
+			// "seat a default selection" auto-fill either — otherwise a fresh screen could hand
+			// PRIMARY's opening cursor to some other participant's private area just because it
+			// happens to come first in DOM order (see DguPartition, §19.5).
+			if (isPartitioned(element) && !element.allowsParticipant()) return undefined;
 			const r = (element as unknown as UIParent).findAndActiveFirstSelectable();
 			if (r) return r;
 		}
@@ -216,7 +276,7 @@ export abstract class DguParent extends DguElement implements UIParent {
 	destroy(): void {
 		this.uiChildren.forEach((c) => (c as unknown as { destroy(): void }).destroy());
 		this.uiChildren = [];
-		this.cursorChild = undefined;
+		this.slots.clear();
 		super.destroy();
 	}
 }

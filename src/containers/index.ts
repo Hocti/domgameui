@@ -1,5 +1,7 @@
 export { DguParent } from './DguParent';
 export { DguContainer } from './DguContainer';
+export { DguPartition } from './DguPartition';
+export type { PartitionOwner } from './DguPartition';
 export { DguListContainer } from './DguListContainer';
 export { DguMenuList } from './DguMenuList';
 export type { MenuItem, MenuHighlightCtx, MenuListRenderCtx } from './DguMenuList';

@@ -1,6 +1,7 @@
 import type { Input } from 'controlwrap';
 import { DguElement } from '../core/DguElement';
 import { hasActiveComponentHost, requestActive } from '../core/activeComponent';
+import { currentParticipant, type ParticipantId } from '../core/participants';
 import { getParent, getRoot, setParentsCursorToMe } from '../util/parent';
 import type { UIParent, UIParentRoot, UISelectable } from '../interface/UIInterface';
 
@@ -30,7 +31,14 @@ export abstract class DguControl extends DguElement implements UISelectable {
 	lockhelp: string = '';
 	callback?: (t?: CustomEvent) => void;
 
-	private _active = false;
+	/**
+	 * Who currently has this control selected — a `Set`, not a boolean (§15.1 of the
+	 * multiplayer UI plan). Two participants resting their cursor on the same control at once is
+	 * fine (nothing exclusive about *looking* at a widget), so one boolean can no longer say who.
+	 * `active` reads/writes only the ambient participant's membership (`PRIMARY` on every
+	 * single-participant path, i.e. everywhere today), which is why nothing below had to change.
+	 */
+	private _activeBy = new Set<ParticipantId>();
 	private _lock = false;
 	private _unselectable = false;
 
@@ -44,22 +52,59 @@ export abstract class DguControl extends DguElement implements UISelectable {
 	}
 
 	get active(): boolean {
-		return this._active;
+		return this._activeBy.has(currentParticipant());
 	}
 	set active(v: boolean) {
+		const pid = currentParticipant();
 		if (v && hasActiveComponentHost()) {
 			const ok = requestActive(this);
 			if (!ok) {
-				this._setFlag('active', false);
+				this._setActive(pid, false);
 				return;
 			}
-			this._active = true;
-			this._reflectFlag('active', true);
+			this._activeBy.add(pid);
+			this._reflectActiveBy();
 			this.setParentsCursorToMe();
 			this.requestUpdate();
 			return;
 		}
-		this._setFlag('active', v);
+		this._setActive(pid, v);
+	}
+
+	/** True when *any* participant has this control selected — what `class="active"` now means. */
+	get activeAny(): boolean {
+		return this._activeBy.size > 0;
+	}
+
+	activeFor(pid: ParticipantId): boolean {
+		return this._activeBy.has(pid);
+	}
+
+	/**
+	 * Set selection for a specific participant directly, bypassing host arbitration — for
+	 * per-seat input routing, which already knows the ambient pid is allowed to be here (that
+	 * gate lives in `DguPartition`/the routing loop, not in this control).
+	 */
+	setActiveFor(pid: ParticipantId, v: boolean): void {
+		this._setActive(pid, v);
+	}
+
+	/** Guarded set + reflect + `requestUpdate` — a no-op if membership doesn't actually change. */
+	private _setActive(pid: ParticipantId, v: boolean): void {
+		const had = this._activeBy.has(pid);
+		if (had === v) return;
+		if (v) this._activeBy.add(pid);
+		else this._activeBy.delete(pid);
+		this._reflectActiveBy();
+		this.requestUpdate();
+	}
+
+	private _reflectActiveBy(): void {
+		const any = this._activeBy.size > 0;
+		this.classList.toggle('active', any);
+		this.dataset.active = any ? 'true' : 'false';
+		if (any) this.dataset.activeBy = [...this._activeBy].join(' ');
+		else delete this.dataset.activeBy;
 	}
 
 	get lock(): boolean {
@@ -76,8 +121,8 @@ export abstract class DguControl extends DguElement implements UISelectable {
 		this._setFlag('unselectable', v);
 	}
 
-	private _setFlag(name: 'active' | 'lock' | 'unselectable', v: boolean): void {
-		const key = `_${name}` as '_active' | '_lock' | '_unselectable';
+	private _setFlag(name: 'lock' | 'unselectable', v: boolean): void {
+		const key = `_${name}` as '_lock' | '_unselectable';
 		if (this[key] === v) return;
 		this[key] = v;
 		this._reflectFlag(name, v);

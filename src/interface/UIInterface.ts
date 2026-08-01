@@ -106,10 +106,24 @@ export function isContainer(element: any): boolean {
 export function isUISelectable(element: any): boolean {
 	return isUIChildRoof(element) && typeof element.unselectable === 'boolean';
 }
+
+/**
+ * Duck-typed gate for `DguPartition` (§19.5 of the multiplayer UI plan) — checked here rather
+ * than importing the concrete class, which would make this interface module depend on a
+ * container implementation. An element with `allowsParticipant()` refuses to even be considered
+ * a landing spot for a cursor that does not belong to it: not "shown disabled", genuinely
+ * skipped by automatic scanning (`DguParent.getNewCursor` via {@link nowSelectable} below, and
+ * the auto-seat-first-selectable walk in `DguParent.findAndActiveFirstSelectable`).
+ */
+export function isPartitioned(element: any): element is { allowsParticipant(): boolean } {
+	return typeof element?.allowsParticipant === 'function';
+}
+
 export function nowSelectable(element: any): boolean {
 	if (isUISelectable(element)) {
 		return !(element as UISelectable).unselectable;
 	}
+	if (isPartitioned(element) && !element.allowsParticipant()) return false;
 	return isContainer(element) && (element as UIParent).cursorSelectable;
 }
 

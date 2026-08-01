@@ -31,7 +31,12 @@ export abstract class DguRadioGroup extends DguControl implements UIInput<string
 		super.connectedCallback();
 		if (!this._parsed) {
 			this.optionArray = (this.getAttribute('options') ?? '').split(',').filter(Boolean);
-			const initValue = this.getAttribute('value');
+			// A `.value=${…}` property binding is committed *before* the element is inserted, so by
+			// the time this runs the caller may already have said which option is selected. Taking
+			// the attribute first threw that away and silently fell back to the first option — a
+			// control that reports "1" for a value of 2 lies about the player's own settings, and
+			// does it most visibly on a screen rendered entirely from replicated state.
+			const initValue = this._value || this.getAttribute('value');
 			this._value = initValue && this.optionArray.includes(initValue) ? initValue : (this.optionArray[0] ?? '');
 			this._parsed = true;
 		}
