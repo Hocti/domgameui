@@ -15,7 +15,9 @@ export {
 	DguButton,
 	DguHoldButton,
 	DguCheckBox,
+	DguTextField,
 	DguSelector,
+	DguDropdown,
 	DguRadioGroup,
 	DguRangeSlider,
 	DguKeyListenButton,
@@ -66,3 +68,11 @@ export { getParent, getRoot, getUIChildren, setParentsCursorToMe } from './util/
 
 export { html } from 'lit-html';
 export type { TemplateResult } from 'lit-html';
+/**
+ * lit-html's keyed-list directive, re-exported so apps get it without depending on lit-html
+ * themselves. **Every dynamic list of controls must use it with a stable key.** Without one,
+ * lit-html reuses elements positionally, so a list that re-fetches (a room list, a device list)
+ * hands DguParent a changed `uiChildren` array and the cursor is reset out from under whoever
+ * was on row 12. With one, unchanged rows keep their exact elements and the cursor stays put.
+ */
+export { repeat } from 'lit-html/directives/repeat.js';

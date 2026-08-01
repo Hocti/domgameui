@@ -28,7 +28,7 @@ DguElement
  │   ├─ DguScreen        root screen (suspendOnExit) → DguPanel → DguAlertPanel
  │   └─ DguContainer     UIParent + UIChild → List/Hori, Scroll → Grid, Tab
  └─ DguControl           active/lock/unselectable → Button, CheckBox, Selector,
-                         RadioGroup, RangeSlider, KeyListenButton
+                         RadioGroup, RangeSlider, TextField, Dropdown, KeyListenButton
 ```
 
 `DguParent` deliberately has no `getParent`, so `isUIParentRoot` (= isUIParent && !isUIChild) is true
@@ -44,7 +44,7 @@ for screens/panels; `DguContainer` adds the UIChild methods to become a containe
 | `src/core/activeComponent.ts` | bridge decoupling DguControl/Panel from UIMaster (avoids import cycle) |
 | `src/core/debug.ts` | `setDebug` / `isDebug` / `debugLog` — the only console path |
 | `src/core/baseStyles.ts` | functional layer/pointer-events CSS (adopted stylesheet) |
-| `src/controls/*` | DguControl + the six controls |
+| `src/controls/*` | DguControl + the eight controls |
 | `src/containers/*` | DguParent/DguContainer/DguScreen/DguPanel + list/hori/grid/scroll/tab |
 | `src/panels/AlertPanel.ts` | `AlertPanel.alert/confirm/use` + `DguAlertPanel` |
 | `src/hud/hints.ts` | shared hint vocabulary: `HintAction`, `playerAction`, the `setHintTranslator` i18n hook |
@@ -82,6 +82,30 @@ for screens/panels; `DguContainer` adds the UIChild methods to become a containe
    in Tailwind write the `calc()` as an arbitrary value (`max-h-[calc(92*var(--rootH))]`).
    `%`, `rem` and `em` stay fine — they resolve inside the scaled root. Viewport units are only
    correct *outside* the root: the shell's `#app` container, and `position:fixed` dev overlays.
+
+5. **Every dynamic list of controls uses `repeat()` with a stable key.** A list whose rows are
+   generated from data that re-fetches (a room list, a device list, a roster) must be rendered with
+   the `repeat` directive re-exported from the package, keyed by something that comes *from the
+   data* — an id, never the array index:
+
+   ```ts
+   repeat(rooms, (r) => r.id, (r) => html`<app-row data-key=${r.id} .room=${r}></app-row>`)
+   ```
+
+   Without it lit-html reuses elements positionally, so any change to the array hands `DguParent`
+   a different `uiChildren` and its cursor is dropped — the visible symptom is a list that snaps
+   back to the top every time it refreshes, out from under whoever was on row 12. With it,
+   unchanged rows keep their exact elements and the cursor stays where it was. The same stable
+   `data-key` is what a UIPath will address once multi-cursor lands, so index-keyed rows are a
+   problem twice over.
+
+6. **A control that reads left/right belongs in a top-to-bottom list only.** `DguSelector` and
+   `DguRangeSlider` cycle/adjust their value on left/right — put one in a `pong-hori` (or any
+   row) next to another control and the row's own left/right cursor movement is eaten by the
+   selector changing its own value instead, so the cursor can never reach the sibling. Use
+   `DguDropdown` for a value picker that must sit *beside* other controls (a filter row, a
+   toolbar): closed, it makes no claim on left/right at all — confirm opens it, and only then do
+   up/down (choose) and confirm/cancel (commit/discard) belong to it.
 
 ## Writing a component
 
