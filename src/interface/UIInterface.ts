@@ -81,16 +81,10 @@ export interface UIInput<T extends inputType> extends UISelectable {
 }
 
 export function isUIChild(element: any): boolean {
-	return (
-		element && element.getParent && typeof element.getParent === 'function'
-	);
+	return element && element.getParent && typeof element.getParent === 'function';
 }
 export function isUIParent(element: any): boolean {
-	return (
-		element &&
-		typeof element.getChildren === 'function' &&
-		typeof element.captureAllInput === 'function'
-	);
+	return element && typeof element.getChildren === 'function' && typeof element.captureAllInput === 'function';
 }
 
 export function isUIParentRoot(element: any): boolean {
@@ -128,7 +122,5 @@ export function nowSelectable(element: any): boolean {
 }
 
 export function isUIPanel(element: any): boolean {
-	return (
-		isUIParentRoot(element) && typeof element.clickBG2Close === 'boolean'
-	);
+	return isUIParentRoot(element) && typeof element.clickBG2Close === 'boolean';
 }

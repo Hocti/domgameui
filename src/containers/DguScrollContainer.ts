@@ -67,7 +67,8 @@ export abstract class DguScrollContainer extends DguContainer {
 		const bottom = top + box.height * k;
 
 		let newY = wrapper.scrollTop;
-		if (top - padTop < newY) newY = top - padTop; // off the top edge
+		if (top - padTop < newY)
+			newY = top - padTop; // off the top edge
 		else if (bottom + padBottom > newY + viewH) newY = bottom + padBottom - viewH; // off the bottom
 		// max(0, …): content shorter than the viewport has nowhere to scroll at all
 		const maxY = Math.max(0, wrapper.scrollHeight - viewH);

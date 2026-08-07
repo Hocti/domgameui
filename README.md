@@ -42,8 +42,9 @@ export class Btn extends DguButton {
 register(Btn);
 ```
 
-Available: `button`, `checkbox`, `selector`, `radio-group`, `range-slider`, `keylisten-button`,
-`list`, `menu-list`, `hori`, `grid`, `scroll`, `tabs`, `alert-panel`, `control-hints`, `help-hints`.
+Available: `button`, `hold-button`, `checkbox`, `selector`, `radio-group`, `range-slider`,
+`keylisten-button`, `list`, `menu-list`, `hori`, `grid`, `scroll`, `tabs`, `alert-panel`,
+`control-hints`, `help-hints`.
 
 ## Writing a component from scratch (advanced)
 
@@ -89,7 +90,7 @@ uim.showMain(new MyMainScreen());
 | Base class           | What it is                                                                | Template           |
 | -------------------- | ------------------------------------------------------------------------- | ------------------ |
 | `DguButton`          | pressable button                                                          | `button`           |
-| `DguHoldButton`      | press-and-hold button (`progress` 0..1 while filling; a tap does nothing) | `button`           |
+| `DguHoldButton`      | press-and-hold button (`progress` 0..1 while filling; a tap does nothing) | `hold-button`      |
 | `DguCheckBox`        | boolean toggle                                                            | `checkbox`         |
 | `DguSelector`        | cycle through options (L/R)                                               | `selector`         |
 | `DguRadioGroup`      | pick one of options                                                       | `radio-group`      |

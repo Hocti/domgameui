@@ -116,10 +116,7 @@ export abstract class DguElement extends HTMLElement {
 		e.preventDefault();
 		e.stopPropagation();
 		const rect = this.getBoundingClientRect();
-		this.triggerContext(
-			{ x: e.clientX, y: e.clientY },
-			{ x: e.clientX - rect.left, y: e.clientY - rect.top }
-		);
+		this.triggerContext({ x: e.clientX, y: e.clientY }, { x: e.clientX - rect.left, y: e.clientY - rect.top });
 	};
 
 	/** Run the configured {@link onContext} action. `local` is the cursor pos relative to this element. */
@@ -176,11 +173,27 @@ export abstract class DguElement extends HTMLElement {
 
 	//display / lifecycle (bodies from old UIBase)==============================
 
+	/**
+	 * The inline `display` to put back when this element is shown again.
+	 *
+	 * `show()` used to hard-code `block`, which quietly destroyed the layout of anything that
+	 * declared its own — a panel styling itself `display:flex; flex-direction:column` so that a
+	 * scrolling body fills the space between a fixed header and a fixed footer came back as a
+	 * block, the `flex:1` on that body meant nothing, and the panel grew past the bottom of the
+	 * screen with its buttons out of reach. Whatever the element was displayed as is what it is
+	 * displayed as next time.
+	 */
+	private _shownDisplay = '';
+
 	show(): void {
-		this.style.display = 'block';
+		const current = this.style.display;
+		if (current && current !== 'none') this._shownDisplay = current;
+		this.style.display = this._shownDisplay || 'block';
 		this._isDisplay = true;
 	}
 	hide(): void {
+		const current = this.style.display;
+		if (current && current !== 'none') this._shownDisplay = current;
 		this.style.display = 'none';
 		this._isDisplay = false;
 	}

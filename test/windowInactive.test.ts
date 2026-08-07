@@ -93,3 +93,81 @@ describe('UIMaster.ignoreInputWhenWindowInactive', () => {
 		expect(btn.pressed).toBe(1);
 	});
 });
+
+// Ignoring *input* is not the same as stopping the *game*, and conflating the two froze every
+// unfocused window's simulation — which for a networked match means hanging every other machine
+// in it, since a peer that stops running stops sending. See `UIMaster.runGameWhenWindowInactive`.
+describe('UIMaster.runGameWhenWindowInactive', () => {
+	// A game screen is one that implements `wantsGameInput()` — the same declaration the app loop
+	// reads to decide whether to poll full input, and now the only thing that says "this screen is
+	// a running simulation". A menu implements nothing and correctly stops when nobody is looking.
+	class Game extends DguScreen {
+		static readonly tag = 'inactive-game';
+		frames = 0;
+		running = true;
+		wantsGameInput(): boolean {
+			return this.running;
+		}
+		captureAllInput(): boolean {
+			this.frames++;
+			return true;
+		}
+	}
+	register(Game as never);
+
+	let uim: UIMaster;
+	let game: Game;
+	let focused = true;
+	const realHasFocus = document.hasFocus;
+
+	beforeEach(async () => {
+		focused = true;
+		document.hasFocus = () => focused;
+		UIMaster._resetForTest();
+		document.body.innerHTML = '';
+		const div = document.createElement('div');
+		document.body.appendChild(div);
+		uim = UIMaster.create(div as HTMLDivElement);
+		game = document.createElement(Game.tag) as Game;
+		await uim.showMain(game as never);
+		await tick();
+	});
+
+	afterEach(() => {
+		document.hasFocus = realHasFocus;
+	});
+
+	it('is on by default', () => {
+		expect(uim.runGameWhenWindowInactive).toBe(true);
+	});
+
+	it('keeps driving the game with the window in the background', () => {
+		focused = false;
+		uim.frameUpdate(group('confirm'));
+		uim.frameUpdate(group('confirm'));
+		expect(game.frames).toBe(2);
+	});
+
+	it('can be switched off for a game that would rather stop when nobody is looking', () => {
+		uim.runGameWhenWindowInactive = false;
+		focused = false;
+		uim.frameUpdate(group('confirm'));
+		expect(game.frames).toBe(0);
+	});
+
+	it('does not run a screen that is not a game — a menu unattended must stay put', () => {
+		game.running = false; // e.g. paused, or a screen that never implements wantsGameInput()
+		focused = false;
+		uim.frameUpdate(group('confirm'));
+		expect(game.frames).toBe(0);
+	});
+
+	it('regression: it must be driven with nothing but showMain — no private field to set', () => {
+		// The first version of this checked a private `activeGame` the library never assigned, so
+		// it passed while the real app froze. The screen here is mounted exactly as an app mounts
+		// one, and nothing else is touched.
+		focused = false;
+		uim.frameUpdate(group('confirm'));
+		expect(game.frames).toBe(1);
+	});
+});

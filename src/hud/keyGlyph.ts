@@ -53,40 +53,91 @@ export type GlyphPiece = KeyGlyph | { text: string };
 
 /** Pad-button spellings people actually write, → the neutral slot name. */
 const PAD_ALIAS: Record<string, PadSlot> = {
-	a: 'a', b: 'b', x: 'x', y: 'y',
+	a: 'a',
+	b: 'b',
+	x: 'x',
+	y: 'y',
 	//PlayStation names for the same four slots — the PS font already draws them as symbols
-	cross: 'a', circle: 'b', square: 'x', triangle: 'y',
-	lb: 'lb', rb: 'rb', lt: 'lt', rt: 'rt',
-	l1: 'lb', r1: 'rb', l2: 'lt', r2: 'rt',
-	leftshoulder: 'lb', rightshoulder: 'rb', lefttrigger: 'lt', righttrigger: 'rt',
-	left_bumper: 'lb', right_bumper: 'rb', left_trigger: 'lt', right_trigger: 'rt',
-	back: 'back', select: 'back', view: 'back',
-	start: 'start', menu: 'start', options: 'start',
-	guide: 'guide', home: 'guide',
-	ls: 'ls', rs: 'rs', leftstick: 'ls', rightstick: 'rs',
-	touch: 'touch', share: 'share',
-	l4: 'l4', r4: 'r4', l5: 'l5', r5: 'r5',
+	cross: 'a',
+	circle: 'b',
+	square: 'x',
+	triangle: 'y',
+	lb: 'lb',
+	rb: 'rb',
+	lt: 'lt',
+	rt: 'rt',
+	l1: 'lb',
+	r1: 'rb',
+	l2: 'lt',
+	r2: 'rt',
+	leftshoulder: 'lb',
+	rightshoulder: 'rb',
+	lefttrigger: 'lt',
+	righttrigger: 'rt',
+	left_bumper: 'lb',
+	right_bumper: 'rb',
+	left_trigger: 'lt',
+	right_trigger: 'rt',
+	back: 'back',
+	select: 'back',
+	view: 'back',
+	start: 'start',
+	menu: 'start',
+	options: 'start',
+	guide: 'guide',
+	home: 'guide',
+	ls: 'ls',
+	rs: 'rs',
+	leftstick: 'ls',
+	rightstick: 'rs',
+	touch: 'touch',
+	share: 'share',
+	l4: 'l4',
+	r4: 'r4',
+	l5: 'l5',
+	r5: 'r5',
 	//SDL d-pad names, as they appear in a gamepad mapping
-	dpup: 'up', dpdown: 'down', dpleft: 'left', dpright: 'right',
+	dpup: 'up',
+	dpdown: 'down',
+	dpleft: 'left',
+	dpright: 'right',
 };
 
 /** Short spellings for keys whose `KeyboardEvent.code` nobody wants to write out. */
 const KB_ALIAS: Record<string, string> = {
-	esc: 'Escape', escape: 'Escape', enter: 'Enter', space: 'Space', tab: 'Tab',
-	shift: 'ShiftLeft', ctrl: 'ControlLeft', control: 'ControlLeft', alt: 'AltLeft',
-	backspace: 'Backspace', del: 'Delete', delete: 'Delete', ins: 'Insert',
-	arrowup: 'ArrowUp', arrowdown: 'ArrowDown', arrowleft: 'ArrowLeft', arrowright: 'ArrowRight',
+	esc: 'Escape',
+	escape: 'Escape',
+	enter: 'Enter',
+	space: 'Space',
+	tab: 'Tab',
+	shift: 'ShiftLeft',
+	ctrl: 'ControlLeft',
+	control: 'ControlLeft',
+	alt: 'AltLeft',
+	backspace: 'Backspace',
+	del: 'Delete',
+	delete: 'Delete',
+	ins: 'Insert',
+	arrowup: 'ArrowUp',
+	arrowdown: 'ArrowDown',
+	arrowleft: 'ArrowLeft',
+	arrowright: 'ArrowRight',
 };
 
 const DIRECTIONS: Direction8[] = ['up', 'upright', 'right', 'downright', 'down', 'downleft', 'left', 'upleft'];
 
 /** Which stick/pad a direction token is about. Longest spellings first — the regex alternates in order. */
 const DIR_SOURCE: Record<string, DirectionSource> = {
-	left_analog: 'lstick', right_analog: 'rstick',
-	lstick: 'lstick', rstick: 'rstick',
-	dpad: 'dpad', dp: 'dpad',
-	la: 'lstick', ra: 'rstick',
-	l: 'lstick', r: 'rstick',
+	left_analog: 'lstick',
+	right_analog: 'rstick',
+	lstick: 'lstick',
+	rstick: 'rstick',
+	dpad: 'dpad',
+	dp: 'dpad',
+	la: 'lstick',
+	ra: 'rstick',
+	l: 'lstick',
+	r: 'rstick',
 };
 
 // `<source>` | `<source>_<dir>` | `<source>_double_<dir>`, where <dir> is a name or a numpad digit
@@ -183,9 +234,7 @@ export function resolveKeyName(name: string, ctx: GlyphCtx = {}): KeyGlyph | und
 export function renderKeyName(name: string, ctx: GlyphCtx = {}): unknown {
 	ensureFonts();
 	const piece = resolveKeyName(name, ctx);
-	return piece
-		? html`<span class="dgu-keyglyph" style="font-family:'${piece.family}'">${piece.char}</span>`
-		: name;
+	return piece ? html`<span class="dgu-keyglyph" style="font-family:'${piece.family}'">${piece.char}</span>` : name;
 }
 
 /**

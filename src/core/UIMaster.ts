@@ -1,5 +1,14 @@
-import { InputGroup, ControlWrap, InputSource, isWindowActive, type Input } from 'controlwrap';
-import { UI, UIParentRoot, UISelectable, UIPanel, UIParent, isUIParent, UIChild, isUIChild } from '../interface/UIInterface';
+import { InputGroup, ControlWrap, InputSource, UIButtonOptional, isWindowActive, type Input } from 'controlwrap';
+import {
+	UI,
+	UIParentRoot,
+	UISelectable,
+	UIPanel,
+	UIParent,
+	isUIParent,
+	UIChild,
+	isUIChild,
+} from '../interface/UIInterface';
 import { removeElementWithIndex } from '../util/misc';
 import { isDebug, debugLog } from './debug';
 import { setActiveComponentHost, type ActiveComponentHost } from './activeComponent';
@@ -246,8 +255,43 @@ export class UIMaster extends EventTarget implements ActiveComponentHost {
 	 */
 	public ignoreInputWhenWindowInactive: boolean = true;
 
+	/**
+	 * Keep driving the **active game** while the window is not the one in front (default true).
+	 *
+	 * `ignoreInputWhenWindowInactive` is about *input*, and it used to be enforced by returning from
+	 * {@link frameUpdate} — which also stopped calling the game, i.e. stopped the simulation. That
+	 * is right for a menu (nothing should move that nobody is driving) and wrong for a game in three
+	 * different ways: a single-player match freezes the moment you click another window, an
+	 * animation-driven screen stops mid-transition, and — worst — **a networked peer that stops
+	 * running stops sending, which hangs every other machine in the match**. Two windows side by
+	 * side means at most one of them is focused, so this was permanent for one of the two.
+	 *
+	 * Ignoring input is still honoured: the frame is driven with the same `InputGroup`, and every
+	 * source in it is already silent for an inactive window (controlwrap suppresses gamepads at
+	 * `GamepadMaster`, and a blurred document is sent no key events and releases what it held). So
+	 * an unfocused peer plays *idle* input, which is the truth — nobody is at that keyboard — and
+	 * is the whole difference between "that player is standing still" and "everybody is frozen".
+	 *
+	 * Set false to have an inactive window really stop, e.g. a strictly local game that would rather
+	 * pause itself than run unattended.
+	 */
+	public runGameWhenWindowInactive: boolean = true;
+
 	public frameUpdate(inputs: InputGroup): void {
-		if (this.ignoreInputWhenWindowInactive && !isWindowActive()) return;
+		if (this.ignoreInputWhenWindowInactive && !isWindowActive()) {
+			// The UI is not driven — but a simulation is not a UI. See the flag above.
+			//
+			// **Which screen is "the game" is answered by {@link wantGameInput} and nothing else.**
+			// It is the same question the app loop already asks every frame to decide whether to
+			// poll full input, so the two can never disagree about what is running: a screen that
+			// implements `wantsGameInput()` and returns true is a game in progress, and one that
+			// does not is a menu, which correctly stops when nobody is looking. Cursor routing and
+			// `captureInput` are both skipped — those are the UI, and the UI is what is being
+			// ignored.
+			if (!this.runGameWhenWindowInactive || !this.wantGameInput()) return;
+			if (this.activeUI && !this.activeUI.inAnimation()) this.activeUI.captureAllInput(inputs);
+			return;
+		}
 		// Freeze all input while the active screen/panel plays its open/close transition
 		// (enterAni / exitAni / suspend / resume set `_inAnimation`). This short window is the
 		// point of the transition: it stops a rapid double-press from "leaking" — e.g. the
@@ -256,10 +300,6 @@ export class UIMaster extends EventTarget implements ActiveComponentHost {
 		// so they stay instant and responsive.
 		if (this.activeUI?.inAnimation()) return;
 		// ui_tap / ui_repeat are one-frame values — process every frame (no deepEqual skip).
-		if (this.activeGame && this.activeUI === this.activeGame) {
-			this.activeGame.captureAllInput(inputs);
-			return;
-		}
 		if (inputs.ui.ui_tap.length > 0 && this.hideMouseWhenKeyPress) {
 			this.rootElement.classList.add('hideMouse');
 		}
@@ -410,8 +450,25 @@ export class UIMaster extends EventTarget implements ActiveComponentHost {
 	 */
 	public disableContextMenu: boolean = true;
 
+	/**
+	 * **Right-click is cancel.** The mouse's half of the confirm/cancel pair: left-click presses
+	 * what is under the pointer, right-click is the same "back" every pad and keyboard already
+	 * has. Without it a mouse-only player has no way to say "no" — every screen's cancel is
+	 * reachable from a button somewhere, but "back out of what I am holding" (a colour, a ready
+	 * flag, a CPU seat) is a *gesture*, and the mouse had none.
+	 *
+	 * Routed as an ordinary synthetic cancel tap, so it walks exactly the chain a real press
+	 * walks — no screen needs a parallel mouse API, and the cancel *stacks* screens implement
+	 * (innermost thing first) keep working unchanged.
+	 *
+	 * An element with its own {@link DguElement.onContext} handler stops the event before it gets
+	 * here, so a real context action still wins. Set false for a UI that wants right-click free.
+	 */
+	public rightClickCancels: boolean = true;
+
 	private onContextMenu(e: MouseEvent): void {
 		if (this.disableContextMenu) e.preventDefault();
+		if (this.rightClickCancels) this.sendUITap(UIButtonOptional.cancel);
 	}
 
 	//================================================================
@@ -421,7 +478,12 @@ export class UIMaster extends EventTarget implements ActiveComponentHost {
 	private _activeComponent?: UISelectable;
 
 	private activeBG?: UI;
-	private activeGame?: UIParentRoot;
+	// There was an `activeGame` here, read by two branches of `frameUpdate` and **assigned by
+	// nothing** — so both branches were dead and "the game screen" was in fact driven by the
+	// ordinary `activeUI.captureAllInput` fallback at the bottom. It is gone rather than wired up:
+	// the question it was pretending to answer is `wantGameInput()`'s, which the app loop already
+	// asks every frame. Leaving a field that looks like the mechanism is worse than not having one
+	// — it cost a whole debugging session of a game that "would not run in the background".
 	private activeMain?: UIParentRoot;
 	private activePanels: UIPanel[] = [];
 	private activeFG?: UI;
@@ -480,9 +542,7 @@ export class UIMaster extends EventTarget implements ActiveComponentHost {
 
 	/** Fired on every selection change (`detail.component`, undefined when it was cleared). */
 	private emitActiveComponent(): void {
-		this.dispatchEvent(
-			new CustomEvent('activeComponent', { detail: { component: this._activeComponent } })
-		);
+		this.dispatchEvent(new CustomEvent('activeComponent', { detail: { component: this._activeComponent } }));
 	}
 
 	/**
@@ -953,7 +1013,9 @@ export class UIMaster extends EventTarget implements ActiveComponentHost {
 			if (c.component === com) this.setActiveComponentFor(p.id, undefined);
 		}
 		if (isUIParent(com)) {
-			(com as unknown as UIParent).getChildren().forEach((child: UIChild) => this.clearFromAllParticipants(child));
+			(com as unknown as UIParent)
+				.getChildren()
+				.forEach((child: UIChild) => this.clearFromAllParticipants(child));
 		}
 		if (!com.isConnected) {
 			(com as unknown as { destroy(): void }).destroy();

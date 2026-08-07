@@ -46,11 +46,15 @@ property 並 `requestUpdate`。boolean attribute「存在 = true」。
 
 5 個 layer：`bg / game / main / panel / fg`（`dgu-root > dgu-layer`）。
 
-- `frameUpdate(inputs)`：每 frame 餵 input。`activeGame`（=activeUI）行 `captureAllInput`；否則由
-  `activeComponent` 開始逐層向 parent 冒泡 `captureInput`，最後落 `activeUI.captureAllInput`
-- `ignoreInputWhenWindowInactive`（default `true`）：window 冇 focus 嗰陣 `frameUpdate` 直接 return。
+- `frameUpdate(inputs)`：每 frame 餵 input。由 `activeComponent` 開始逐層向 parent 冒泡
+  `captureInput`，最後落 `activeUI.captureAllInput`（game screen 就係喺呢度行自己個 loop）
+- `ignoreInputWhenWindowInactive`（default `true`）：window 冇 focus 嗰陣唔餵 UI input。
   主要係為咗 gamepad — 冇 focus 嘅 window 收唔到 key/mouse event，但 gamepad 係 poll 出嚟，隻手掣壓
   住粒掣就會喺背景不停行 menu。controlwrap 喺源頭都有同一個掣
+- `runGameWhenWindowInactive`（default `true`）：**唔餵 input ≠ 唔行 game**。上面嗰個掣以前係
+  「直接 return」，連 simulation 都一齊停咗——單機 alt-tab 就凍住，連線 match 更加係一台停就拖死
+  全場。而家背景 window 照樣行 `activeUI.captureAllInput`，只係唔行 cursor routing。邊個 screen 算
+  「game」由 `wantGameInput()`（即 screen 自己實作嘅 `wantsGameInput()`）答，menu 唔實作就照停
   （`ControlWrap.ignoreGamepadWhenWindowInactive`），兩邊各自獨立，開一邊已經夠。滑鼠唔受影響
   （click 本身就會令 window 攞返 focus）
 - panel stack：`showPanel` / `closedPanel` / `closeLastPanel` / `closeAllPanel`

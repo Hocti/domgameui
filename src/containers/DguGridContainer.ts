@@ -18,11 +18,22 @@ export abstract class DguGridContainer extends DguScrollContainer {
 			this.setCursorById(cursor, true);
 			return true;
 		}
-		if (cursor === -1 && this.cursorIndex >= each) {
+		// Off the top/bottom edge, but a *shorter* row exists that way: a ragged last row means
+		// `index ± eachRow` can overshoot the list while there is still somewhere to land, so
+		// clamp to the nearest end of that row instead of refusing the move.
+		//
+		// Both guards compare **rows**, not indices. Comparing indices made "down" true for every
+		// cell of a single-row grid (there is always a later index in the same row), so the cursor
+		// jumped sideways to the last cell and the press was consumed — leaving a one-row grid with
+		// no way for a caller to route the cursor out of it (see UIParent.moveCursor's `next-*` and
+		// any screen that hand-routes between sibling groups). A grid with nothing above/below now
+		// returns false and lets the press bubble.
+		const row = (i: number) => Math.floor(i / each);
+		if (cursor === -1 && row(this.cursorIndex) > 0) {
 			this.setCursorById(0, true);
 			return true;
 		}
-		if (cursor === 1 && this.cursorIndex < this.uiChildren.length - 1) {
+		if (cursor === 1 && row(this.cursorIndex) < row(this.uiChildren.length - 1)) {
 			this.setCursorById(this.uiChildren.length - 1, true);
 			return true;
 		}

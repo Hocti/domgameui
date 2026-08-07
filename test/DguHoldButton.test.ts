@@ -57,13 +57,16 @@ describe('DguHoldButton', () => {
 
 	it('fills as it goes, and drains when released early', async () => {
 		const el = await mount();
+		expect(el.style.getPropertyValue('--dgu-hold-progress')).toBe('0');
 		await holdFor(el, 50); // half of holdMs
 		expect(el.progress).toBeGreaterThan(0);
 		expect(el.progress).toBeLessThan(1);
+		expect(Number(el.style.getPropertyValue('--dgu-hold-progress'))).toBe(el.progress);
 		expect(el.fired).toBe(0);
 
 		el.captureInput(held(false)); // let go
 		expect(el.progress).toBe(0);
+		expect(el.style.getPropertyValue('--dgu-hold-progress')).toBe('0');
 		expect(el.holding).toBe(false);
 		await frame();
 		expect(el.fired).toBe(0);

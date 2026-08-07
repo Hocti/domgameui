@@ -16,8 +16,10 @@ import { DguButton } from './DguButton';
  *  - `confirm` held on a pad or keyboard — the base's tap-to-press is replaced by hold-to-press;
  *  - and it still respects `lock` / `unselectable` like any {@link DguButton}.
  *
- * Progress is exposed as {@link progress} (0..1) and re-rendered as it advances, so a subclass
- * decides what "filling" looks like — the default render is a bar behind the label.
+ * Progress is exposed as {@link progress} (0..1) and as the instance's inline
+ * `--dgu-hold-progress` CSS custom property, so a subclass can decide what "filling" looks like
+ * without moving the value through its own render code. The default render is a bar behind the
+ * label.
  *
  * ```ts
  * class ResetBtn extends DguHoldButton {
@@ -29,6 +31,8 @@ import { DguButton } from './DguButton';
  */
 export abstract class DguHoldButton extends DguButton {
 	static readonly tag: string = 'dgu-hold-button';
+	/** CSS custom property set inline on every instance; its value is a unitless number from 0 to 1. */
+	static readonly progressCssVariable = '--dgu-hold-progress';
 	static observedAttributes = [...DguButton.observedAttributes, 'holdms'];
 	static attributeTypes = { ...DguButton.attributeTypes, holdms: 'number' as const };
 
@@ -51,6 +55,13 @@ export abstract class DguHoldButton extends DguButton {
 	private _spent = false;
 
 	//lifecycle================================================================
+
+	connectedCallback(): void {
+		// Keep the progress available to CSS from the first render; this preserves any style the
+		// application already put on the custom-element instance.
+		this.style.setProperty(DguHoldButton.progressCssVariable, '0');
+		super.connectedCallback();
+	}
 
 	protected firstUpdated(): void {
 		const target = (this.querySelector('.dgu-hit') ?? this) as HTMLElement;
@@ -90,8 +101,7 @@ export abstract class DguHoldButton extends DguButton {
 		this._start = 0;
 		this._spent = false;
 		if (this._progress !== 0) {
-			this._progress = 0;
-			this.requestUpdate();
+			this.setProgress(0);
 		}
 	};
 
@@ -99,8 +109,7 @@ export abstract class DguHoldButton extends DguButton {
 		if (!this._start) return;
 		const p = Math.min(1, (performance.now() - this._start) / Math.max(1, this.holdMs));
 		if (p !== this._progress) {
-			this._progress = p;
-			this.requestUpdate();
+			this.setProgress(p);
 		}
 		if (p >= 1) {
 			// Fire once, then stay spent until the button is released — a finger left down on a
@@ -132,11 +141,18 @@ export abstract class DguHoldButton extends DguButton {
 		return super.captureInput(ip);
 	}
 
+	/** Update the public CSS value and redraw only when the displayed value changed. */
+	private setProgress(progress: number): void {
+		this._progress = progress;
+		this.style.setProperty(DguHoldButton.progressCssVariable, String(progress));
+		this.requestUpdate();
+	}
+
 	render(): TemplateResult | null {
 		return html`<button style="position:relative;overflow:hidden">
 			<span
 				class="dgu-hold-fill"
-				style="position:absolute;left:0;top:0;bottom:0;width:${this._progress * 100}%;opacity:.35;background:currentColor"
+				style="position:absolute;inset:0;transform:scaleX(var(--dgu-hold-progress));transform-origin:left;opacity:.35;background:currentColor"
 			></span>
 			<span style="position:relative">${this.content}</span>
 		</button>`;

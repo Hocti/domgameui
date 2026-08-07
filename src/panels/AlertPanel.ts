@@ -47,11 +47,13 @@ export class DguAlertPanel extends DguPanel {
 	render(): TemplateResult | null {
 		return html`<div>
 			<p>${this.content}</p>
-			${this.alertType === 'alert'
-				? html`<button @click=${this._onYes}>confirm</button>`
-				: html`<button @click=${this._onYes}>yes</button>
-						<button @click=${this._onNo}>no</button>
-						${this.withCancel ? html`<button @click=${this._cancel}>cancel</button>` : ''}`}
+			${
+				this.alertType === 'alert'
+					? html`<button @click=${this._onYes}>confirm</button>`
+					: html`<button @click=${this._onYes}>yes</button>
+							<button @click=${this._onNo}>no</button>
+							${this.withCancel ? html`<button @click=${this._cancel}>cancel</button>` : ''}`
+			}
 		</div>`;
 	}
 }

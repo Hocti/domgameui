@@ -244,7 +244,6 @@ export abstract class DguTextField extends DguControl implements UIInput<string>
 				maxlength=${this.maxLength}
 				tabindex="-1"
 				@input=${this.onFieldInput}
-			/></label
-		>`;
+		/></label>`;
 	}
 }

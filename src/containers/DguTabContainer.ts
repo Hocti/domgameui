@@ -131,7 +131,10 @@ export abstract class DguTabContainer extends DguContainer {
 		return html`<a class="dgu-tab-next" style="cursor:pointer" @click=${nextTab}>▶</a>`;
 	}
 	protected renderContainer({ prev, tabs, next, activeTab }: TabContainerRenderCtx): TemplateResult {
-		return html`<div class="dgu-tab-bar" style="display:flex;align-items:center;justify-content:space-between;gap:1rem">
+		return html`<div
+				class="dgu-tab-bar"
+				style="display:flex;align-items:center;justify-content:space-between;gap:1rem"
+			>
 				${prev}
 				<div class="dgu-tab-tabs" style="display:flex;justify-content:center;gap:.5rem">${tabs}</div>
 				${next}

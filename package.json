@@ -51,6 +51,7 @@
 		"README.md"
 	],
 	"dependencies": {
+		"ani-lib": "^1.4.0",
 		"controlwrap": "workspace:^",
 		"gamepad_fonts": "workspace:^",
 		"lit-html": "^3.3.2"
@@ -59,7 +60,6 @@
 		"@mono/configs": "workspace:*",
 		"@tailwindcss/vite": "^4",
 		"@vitejs/plugin-basic-ssl": "latest",
-		"ani-lib": "^1.4.0",
 		"happy-dom": "^20.11.1",
 		"i18next": "latest",
 		"ini": "^6.0.0",

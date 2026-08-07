@@ -135,7 +135,7 @@ export abstract class DguDropdown extends DguControl implements UIInput<string> 
 			const d = UD(ip);
 			if (d) {
 				const n = this.optionArray.length;
-				this._highlight = ((this._highlight + d) % n + n) % n;
+				this._highlight = (((this._highlight + d) % n) + n) % n;
 				this.requestUpdate();
 				return true;
 			}
@@ -157,17 +157,23 @@ export abstract class DguDropdown extends DguControl implements UIInput<string> 
 	render(): TemplateResult | null {
 		return html`<label
 			>${this.label ?? ''}${this.content}
-			<button type="button" tabindex="-1" @click=${() => (this._open ? this.closePopup(false) : this.openPopup())}>
+			<button
+				type="button"
+				tabindex="-1"
+				@click=${() => (this._open ? this.closePopup(false) : this.openPopup())}
+			>
 				${this.value}
 			</button>
-			${this._open
-				? html`<ul>
-						${this.optionArray.map(
+			${
+				this._open
+					? html`<ul>
+							${this.optionArray.map(
 							(o, i) =>
 								html`<li aria-selected=${i === this._highlight} @click=${() => this.pick(i)}>${o}</li>`
 						)}
-					</ul>`
-				: ''}
+						</ul>`
+					: ''
+			}
 		</label>`;
 	}
 }

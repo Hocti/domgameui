@@ -8,10 +8,21 @@ import type { GlyphCtx } from './keyGlyph';
 
 /** What people write in `type=`, → the gamepad_fonts family id. */
 const FONT_ALIAS: Record<string, FontId> = {
-	xbox: 'xbox-one', xboxone: 'xbox-one', 'xbox-one': 'xbox-one', one: 'xbox-one',
-	xbox360: 'xbox-360', 'xbox-360': 'xbox-360', '360': 'xbox-360',
-	ps: 'playstation', playstation: 'playstation', sony: 'playstation', ps4: 'playstation', ps5: 'playstation',
-	switch: 'switch', nintendo: 'switch', ns: 'switch',
+	xbox: 'xbox-one',
+	xboxone: 'xbox-one',
+	'xbox-one': 'xbox-one',
+	one: 'xbox-one',
+	xbox360: 'xbox-360',
+	'xbox-360': 'xbox-360',
+	'360': 'xbox-360',
+	ps: 'playstation',
+	playstation: 'playstation',
+	sony: 'playstation',
+	ps4: 'playstation',
+	ps5: 'playstation',
+	switch: 'switch',
+	nintendo: 'switch',
+	ns: 'switch',
 };
 
 const LAYOUT_FONT: Partial<Record<buttonLayout, FontId>> = {
