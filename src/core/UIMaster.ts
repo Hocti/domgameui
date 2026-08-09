@@ -8,6 +8,8 @@ import {
 	isUIParent,
 	UIChild,
 	isUIChild,
+	UIScrollable,
+	isUIScrollable,
 } from '../interface/UIInterface';
 import { removeElementWithIndex } from '../util/misc';
 import { isDebug, debugLog } from './debug';
@@ -178,6 +180,23 @@ export class UIMaster extends EventTarget implements ActiveComponentHost {
 		this.fitDesign();
 	}
 
+	/**
+	 * Leave fixed render-size mode: the root goes back to *being* its container (letterboxed to
+	 * minRatio/maxRatio, scaled up only when the container is below minWidth/minHeight).
+	 *
+	 * That is the right mode wherever the window is already the size the player chose — a browser
+	 * tab they resized, or a native window sized by the shell. Rendering at a fixed resolution
+	 * there and scaling it back down only costs sharpness: the UI would be drawn at, say, 1920
+	 * wide and squeezed into a 1536-wide window. A fixed size earns its keep when the surface is
+	 * *not* the player's choice, i.e. fullscreen, where it is the one way to say "draw the UI
+	 * bigger than the pixels warrant".
+	 */
+	public clearSize(): void {
+		if (!this.fixSize) return;
+		this.designW = this.designH = 0;
+		this.onResize();
+	}
+
 	/** Contain-fit the fixed design size into the container (scales up and down), centred. */
 	private fitDesign(): void {
 		const cw = this._div.clientWidth || this.designW;
@@ -310,6 +329,10 @@ export class UIMaster extends EventTarget implements ActiveComponentHost {
 			this.frameUpdateMultiSeat(inputs);
 			return;
 		}
+		// Before the button routing, and unconditionally: the stick moves the *view*, never the
+		// selection, so it is not something a control can consume and there is nothing for
+		// `routeUIInput` to hand it to.
+		this.routeAnalogScroll(inputs.ui, this._activeComponent ?? this.activeChild);
 		if (this.routeUIInput(inputs.ui)) return;
 		if (this.activeUI) {
 			this.activeUI.captureAllInput(inputs);
@@ -330,7 +353,13 @@ export class UIMaster extends EventTarget implements ActiveComponentHost {
 			if (p.controllerIndex === undefined) continue;
 			const ip = inputs.player[p.controllerIndex];
 			if (!ip) continue;
-			withParticipant(p.id, () => this.routeUIInputFor(p.id, ip));
+			withParticipant(p.id, () => {
+				// Each seat scrolls the container *their own* cursor is in, with their own stick —
+				// two people reading two halves of a split screen are not a conflict to resolve.
+				const c = this.cursorSlot(p.id);
+				this.routeAnalogScroll(ip, c.component ?? c.child);
+				this.routeUIInputFor(p.id, ip);
+			});
 		}
 		if (this.activeUI) this.activeUI.captureAllInput(inputs);
 	}
@@ -387,6 +416,71 @@ export class UIMaster extends EventTarget implements ActiveComponentHost {
 			}
 		}
 		return captured;
+	}
+
+	//scrolling the view (`ui_scroll` — a pad's right stick)=====================
+	// The left stick / d-pad moves the *cursor*, and a cursor that has to walk every row to
+	// reach the bottom of a forty-row key map is the reason long panels were unreadable on a pad
+	// (a mouse wheel and a scrollbar were the only ways down). `ui_scroll` moves the *view*
+	// instead, exactly as a wheel does, and touches neither the selection nor any control.
+
+	/**
+	 * How far `ui_scroll` scrolls, in layout px per frame at full deflection. Multiplied by the
+	 * axis' own deadzone-corrected value (-1…1), so a nudge creeps and a shove flies.
+	 */
+	public analogScrollSpeed: number = 18;
+
+	/**
+	 * Scroll the container `from`'s cursor is standing in, if anything is asking for it.
+	 *
+	 * `from` is one participant's selection (or their fallback cursor child). Everything about
+	 * *which* container moves follows from it, which is the whole rule: with several scrollable
+	 * containers on screen only the one holding the cursor scrolls, and a container belonging to
+	 * a screen underneath an open modal is never reachable, because the cursor is not in it.
+	 */
+	private routeAnalogScroll(ip: Input | undefined, from: UIChild | undefined): void {
+		const scroll = ip?.ui_scroll;
+		if (!scroll || (!scroll.x && !scroll.y)) return;
+		this.findScrollTarget(from)?.analogScroll(
+			scroll.x * this.analogScrollSpeed,
+			scroll.y * this.analogScrollSpeed
+		);
+	}
+
+	/**
+	 * The scrollable container that owns the scroll this frame: the innermost one above the
+	 * cursor whose content does not fit.
+	 *
+	 * It keeps the input even when it is already at the end — `analogScroll` simply stops there.
+	 * Passing it outward at that point would mean a list that jumps somewhere else the instant it
+	 * runs out, which is not what a scrollbar does and not what "only the container the cursor is
+	 * in scrolls" says. The `canAnalogScroll` test is only about content that *fits*: a
+	 * `dgu-grid` (a scroll container by inheritance) sitting inside a real `dgu-scroll` would
+	 * otherwise swallow the input and nothing would move at all.
+	 */
+	private findScrollTarget(from: UIChild | undefined): UIScrollable | undefined {
+		// A cursor left over from the screen under a modal is not a target — same rule as
+		// `ownsChild` applies to the input routing.
+		let node = from && from.getRoot() === this.activeUI ? from : undefined;
+		for (let guard = 0; node && guard < 64; guard++) {
+			if (isUIScrollable(node) && node.canAnalogScroll()) return node;
+			const parent = node.getParent();
+			node = parent && isUIChild(parent) ? (parent as unknown as UIChild) : undefined;
+		}
+		// No selection, or nothing above it scrolls. Fall back to the active screen's own cursor
+		// chain: a screen of plain content (a credits roll, a rules page) has nothing selectable
+		// in it at all, and it is exactly the kind of screen this feature exists for.
+		return this.findScrollInCursorChain();
+	}
+
+	private findScrollInCursorChain(): UIScrollable | undefined {
+		let node: UIChild | undefined = this.activeUI?.cursorChild;
+		let found: UIScrollable | undefined;
+		for (let guard = 0; node && guard < 64; guard++) {
+			if (isUIScrollable(node) && node.canAnalogScroll()) found = node; // deepest one wins
+			node = isUIParent(node) ? (node as unknown as UIParent).cursorChild : undefined;
+		}
+		return found;
 	}
 
 	//synthetic input (mouse-driven hints, scripted presses)====================
@@ -701,6 +795,8 @@ export class UIMaster extends EventTarget implements ActiveComponentHost {
 		}
 		this.activeUI = ui;
 		this.activeUI.classList.remove('nonActive');
+		this._noSelectableUI = undefined; // a screen shown again may have grown selectables
+		this._noSelectablePids.clear();
 		debugOverlay.update('setActiveUI', ui.tagName);
 
 		if (this.participants.size > 1) {
@@ -757,6 +853,11 @@ export class UIMaster extends EventTarget implements ActiveComponentHost {
 	private _recovering = false;
 	/** Has the current activeUI ever held a selection? Tells a lost one from a not-yet-seated one. */
 	private _hadActive = false;
+	/** The screen we have already reported as having nothing selectable. A game screen has no UI to
+	 * select by design, so every press would otherwise repeat the same line for the whole match. */
+	private _noSelectableUI?: UIParentRoot;
+	/** Participants already reported against `_noSelectableUI`, same one-line-per-screen rule. */
+	private readonly _noSelectablePids = new Set<ParticipantId>();
 
 	/**
 	 * Last-ditch repair for "nothing is selected". With no activeComponent the whole
@@ -780,10 +881,16 @@ export class UIMaster extends EventTarget implements ActiveComponentHost {
 			const found = ui.findAndActiveFirstSelectable();
 			if (!found) {
 				// no selectable at all is a legitimate state (a screen of plain content), so
-				// this one is never an error — just say so for anyone watching with debug on.
-				debugLog('recoverActiveComponent: nothing selectable in', ui.tagName, '—', why);
+				// this one is never an error — just say so for anyone watching with debug on,
+				// and only once per screen: a game screen stays selectable-less for the whole
+				// match and every press would land here.
+				if (this._noSelectableUI !== ui) {
+					this._noSelectableUI = ui;
+					debugLog('recoverActiveComponent: nothing selectable in', ui.tagName, '—', why);
+				}
 				return false;
 			}
+			this._noSelectableUI = undefined;
 			if (report) {
 				console.error(
 					`[domgameui] activeComponent was lost (${why}) in <${ui.tagName.toLowerCase()}>; ` +
@@ -950,9 +1057,18 @@ export class UIMaster extends EventTarget implements ActiveComponentHost {
 				ui.autoFindCursor();
 				const found = ui.findAndActiveFirstSelectable();
 				if (!found) {
-					debugLog('recoverActiveComponent: nothing selectable in', ui.tagName, '—', why, 'pid', pid);
+					if (this._noSelectableUI !== ui) {
+						this._noSelectableUI = ui;
+						this._noSelectablePids.clear();
+					}
+					if (!this._noSelectablePids.has(pid)) {
+						this._noSelectablePids.add(pid);
+						debugLog('recoverActiveComponent: nothing selectable in', ui.tagName, '—', why, 'pid', pid);
+					}
 					return false;
 				}
+				this._noSelectableUI = undefined;
+				this._noSelectablePids.clear();
 				if (report) {
 					console.error(
 						`[domgameui] activeComponent was lost (${why}) in <${ui.tagName.toLowerCase()}> for participant ${pid}; ` +

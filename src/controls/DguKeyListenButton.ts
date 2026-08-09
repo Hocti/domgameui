@@ -3,9 +3,22 @@ import { Input, YES } from 'controlwrap';
 import { DguControl } from './DguControl';
 
 /**
- * A remap button: while listening it swallows all input, waits for the app to
- * resolve a new key (via {@link onListen}), then updates `keyName` and fires a
- * `callback` event. Subclasses must implement `onListen`.
+ * A remap button: while listening it swallows all input, waits for the app to resolve a new key
+ * (via {@link onListen}), applies it through {@link onRebound} and fires a `callback` event.
+ * Subclasses must implement `onListen`.
+ *
+ * **The owner must re-render on `callback`.** The row draws whatever its `key-name` binding last
+ * said, and *only* that — it deliberately does not write the new key into `keyName` itself, even
+ * though it knows it. lit-html skips an attribute whose value equals the one it last committed,
+ * so a row that quietly moved on from its binding can never be told to move back: bind `KeyW`,
+ * let the row put `KeyQ` on itself, then reset the mapping to `KeyW`, and lit compares `KeyW`
+ * against the `KeyW` it committed, writes nothing, and the row keeps showing `KeyQ` for the rest
+ * of its life. That is what made "Reset to default" look dead on a panel that forgot the
+ * `@callback` wiring — the mapping really had been reset; only the rows were lying about it.
+ *
+ * Keeping the binding the single source of truth also means a rebind the app *refuses*
+ * (`setMapping` rejecting a reserved key) shows the key that is really bound, not the one that
+ * was asked for.
  */
 export abstract class DguKeyListenButton extends DguControl {
 	static readonly tag: string = 'dgu-key-listen-button';
@@ -45,7 +58,11 @@ export abstract class DguKeyListenButton extends DguControl {
 	/** Start listening; resolve with the new keyName, reject to cancel. */
 	abstract onListen(buttonName: string): Promise<string>;
 
-	/** Hook after a successful rebind (e.g. call setMapping / dedupe). Default no-op. */
+	/**
+	 * Hook after a successful rebind (e.g. call setMapping / dedupe). Default no-op.
+	 * This is where the new key is *applied*; the row itself only ever displays what comes
+	 * back down the `key-name` binding afterwards — see the class comment.
+	 */
 	onRebound(_buttonName: string, _keyName: string): void {}
 
 	// A remap row is a button like any other, so it is clickable like any other. It is not a
@@ -69,7 +86,8 @@ export abstract class DguKeyListenButton extends DguControl {
 		this.onListen(this.buttonName).then(
 			(keyName) => {
 				this.listening = false;
-				this.keyName = keyName;
+				// `keyName` is applied, not adopted — see the class comment. The re-render the
+				// owner does on `callback` is what puts it on screen, through the binding.
 				this.onRebound(this.buttonName, keyName);
 				this.requestUpdate();
 				this.dispatchEvent(new CustomEvent('callback', { detail: { buttonName: this.buttonName, keyName } }));

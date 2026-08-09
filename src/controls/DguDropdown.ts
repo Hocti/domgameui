@@ -22,6 +22,9 @@ import type { UIInput } from '../interface/UIInterface';
 export abstract class DguDropdown extends DguControl implements UIInput<string> {
 	static readonly tag: string = 'dgu-dropdown';
 
+	/** Both live, for the reasons spelled out on {@link DguSelector.observedAttributes}. */
+	static observedAttributes = [...DguControl.observedAttributes, 'value', 'options'];
+
 	optionArray: string[] = [];
 	private _value = '';
 	private _parsed = false;
@@ -70,6 +73,33 @@ export abstract class DguDropdown extends DguControl implements UIInput<string> 
 		// mouse had selected instead, which is what made it look like a stray press had reached
 		// past the dropdown.
 		if (!v) this.closePopup(false);
+	}
+
+	attributeChangedCallback(name: string, old: string | null, value: string | null): void {
+		if (name === 'options') {
+			if (this._parsed) this.setOptions((value ?? '').split(',').filter(Boolean));
+			return;
+		}
+		if (name === 'value') {
+			// An attribute write is the app stating a fact, never a player choice — so no callback.
+			if (this._parsed && value && value !== this._value && this.optionArray.includes(value)) {
+				this._value = value;
+				this.requestUpdate();
+			}
+			return;
+		}
+		super.attributeChangedCallback(name, old, value);
+	}
+
+	/** Replace the choices on offer — see {@link DguSelector.setOptions}. */
+	setOptions(options: string[]): void {
+		if (options.length === this.optionArray.length && options.every((o, i) => o === this.optionArray[i])) return;
+		this.optionArray = options;
+		// The popup is a list of things that no longer exist; close it rather than redraw it
+		// under the player's highlight.
+		this.closePopup(false);
+		if (!options.includes(this._value)) this.value = options[0] ?? '';
+		this.requestUpdate();
 	}
 
 	connectedCallback(): void {

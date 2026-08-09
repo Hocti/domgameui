@@ -39,6 +39,69 @@ describe('DguSelector', () => {
 		el.add(1);
 		expect(el.value).toBe('a');
 	});
+
+	// A row that shows a fact — the window's shape, the monitor it is on — has to follow that
+	// fact while it is on screen. Without this the panel could re-render all it liked and the
+	// control would still show whatever was true the first time it was connected.
+	it('follows a `value` attribute written after connect, and says nothing about it', async () => {
+		const el = document.createElement('t-sel') as Sel;
+		el.setAttribute('options', 'a,b,c');
+		el.setAttribute('value', 'a');
+		document.body.appendChild(el);
+		await tick();
+		const cb = vi.fn();
+		el.addEventListener('callback', cb);
+
+		el.setAttribute('value', 'c');
+		expect(el.value).toBe('c');
+		expect(cb).not.toHaveBeenCalled(); // the app telling us, not the player choosing
+
+		el.setAttribute('value', 'zz'); // not on the list: the list is what exists
+		expect(el.value).toBe('c');
+	});
+
+	// What may be chosen is discovered as often as it is declared — the monitors attached, the
+	// profiles saved so far. Parsing `options` once on connect meant a row that had stopped
+	// offering the thing the player needed: a profile saved a moment ago never appeared in the
+	// "Load profile" row, which is what made saving one look like it had failed.
+	it('follows an `options` attribute written after connect', async () => {
+		const el = document.createElement('t-sel') as Sel;
+		el.setAttribute('options', 'a,b');
+		document.body.appendChild(el);
+		await tick();
+		expect(el.optionArray).toEqual(['a', 'b']);
+
+		el.setAttribute('options', 'a,b,c');
+		expect(el.optionArray).toEqual(['a', 'b', 'c']);
+	});
+
+	it('keeps the current pick across a list that still contains it', async () => {
+		const el = document.createElement('t-sel') as Sel;
+		el.setAttribute('options', 'a,b');
+		el.setAttribute('value', 'b');
+		document.body.appendChild(el);
+		await tick();
+		const cb = vi.fn();
+		el.addEventListener('callback', cb);
+
+		el.setAttribute('options', 'a,b,c');
+		expect(el.value).toBe('b');
+		expect(cb).not.toHaveBeenCalled();
+	});
+
+	it('falls back to the first option when the current pick is gone — and says so', async () => {
+		const el = document.createElement('t-sel') as Sel;
+		el.setAttribute('options', 'a,b');
+		el.setAttribute('value', 'b');
+		document.body.appendChild(el);
+		await tick();
+		const cb = vi.fn();
+		el.addEventListener('callback', cb);
+
+		el.setAttribute('options', 'c,d'); // b's monitor was unplugged / its profile deleted
+		expect(el.value).toBe('c');
+		expect(cb).toHaveBeenCalled(); // the app asked for something that no longer exists
+	});
 });
 
 describe('DguRangeSlider', () => {
@@ -54,6 +117,29 @@ describe('DguRangeSlider', () => {
 		expect(el.value).toBe(10); // clamped
 		el.add(-1);
 		expect(el.value).toBe(8);
+	});
+
+	// What a slider *may* be set to can depend on the machine — how small a window this screen
+	// allows, say — so the span is followed too, and a value that has just become impossible is
+	// pulled back into it rather than left showing.
+	it('follows value and span written after connect, re-clamping and staying quiet', async () => {
+		const el = document.createElement('t-rs') as RS;
+		el.setAttribute('min', '0');
+		el.setAttribute('max', '100');
+		el.setAttribute('each', '5');
+		el.setAttribute('value', '40');
+		document.body.appendChild(el);
+		await tick();
+		const cb = vi.fn();
+		el.addEventListener('callback', cb);
+
+		el.setAttribute('value', '65');
+		expect(el.value).toBe(65);
+
+		el.setAttribute('min', '75'); // this screen cannot go smaller than 75% any more
+		expect(el.min).toBe(75);
+		expect(el.value).toBe(75);
+		expect(cb).not.toHaveBeenCalled();
 	});
 });
 
@@ -71,7 +157,10 @@ describe('DguCheckBox', () => {
 });
 
 describe('DguKeyListenButton', () => {
-	it('updates keyName on resolve and fires callback', async () => {
+	// `keyName` follows the `key-name` binding and nothing else — the resolved key is applied
+	// through onRebound and announced through `callback`, and the owner's re-render is what
+	// brings it back down. See the class comment for why the row must not adopt it itself.
+	it('stops listening and fires callback on resolve, then follows the binding', async () => {
 		const el = document.createElement('t-kl') as KL;
 		el.setAttribute('button-name', 'attack');
 		el.setAttribute('key-name', 'KeyF');
@@ -82,9 +171,13 @@ describe('DguKeyListenButton', () => {
 		el.captureInput({ ui_tap: ['confirm'], ui_pressing: [], ui_repeat: [] } as any);
 		await Promise.resolve();
 		await tick();
-		expect(el.keyName).toBe('KeyZ');
+		expect(el.keyName).toBe('KeyF');
 		expect(el.listening).toBe(false);
 		expect(cb).toHaveBeenCalled();
+
+		el.setAttribute('key-name', 'KeyZ'); // the owner re-rendering from the new mapping
+		await tick();
+		expect(el.keyName).toBe('KeyZ');
 	});
 });
 

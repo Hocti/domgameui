@@ -45,7 +45,33 @@ describe('DguKeyListenButton', () => {
 		await tick();
 		expect(el.listens).toBe(1);
 		expect(el.rebound).toEqual(['KeyJ']);
+	});
+
+	// The row applies the new key (onRebound) and announces it (callback), but goes on drawing
+	// what its binding says until the owner re-renders with the new mapping. It must not put the
+	// key on itself: lit-html declines to rewrite an attribute whose value it already committed,
+	// so a row that had moved on from its binding could never be moved back — which is exactly
+	// how "Reset to default" came to reset the mapping while the rows kept the replaced keys.
+	it('shows the bound key, not the one it just resolved', async () => {
+		const el = await makeRow();
+		el.click();
+		await tick();
+		expect(el.keyName).toBe('KeyG');
+
+		el.setAttribute('key-name', 'KeyJ'); // the owner re-rendering on `callback`
+		await tick();
 		expect(el.keyName).toBe('KeyJ');
+	});
+
+	it('goes back to the bound key when the mapping is reset under it', async () => {
+		const el = await makeRow();
+		el.click();
+		await tick();
+		el.setAttribute('key-name', 'KeyJ'); // rebound…
+		await tick();
+		el.setAttribute('key-name', 'KeyG'); // …and reset to default
+		await tick();
+		expect(el.keyName).toBe('KeyG');
 	});
 
 	it('the click also selects the row — a mouse user sees where they are', async () => {

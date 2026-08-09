@@ -100,7 +100,7 @@ uim.showMain(new MyMainScreen());
 | `DguMenuList`        | vertical list generated from data                                         | `menu-list`        |
 | `DguHoriContainer`   | horizontal row (left/right, wraps)                                        | `hori`             |
 | `DguGridContainer`   | grid (`eachRow` columns)                                                  | `grid`             |
-| `DguScrollContainer` | scrollable list (cursor-follow)                                           | `scroll`           |
+| `DguScrollContainer` | scrollable list (cursor-follow + right-stick)                             | `scroll`           |
 | `DguTabContainer`    | tabs (shoulder / arrow switch)                                            | `tabs`             |
 | `DguScreen`          | a root screen (not a child)                                               | —                  |
 | `DguPanel`           | a modal panel (`close()`)                                                 | —                  |
@@ -123,6 +123,34 @@ uim.showMain(new MyMainScreen());
 | `sendPlayerTap(button, index?)`         | send it as _a player's_ input (defaults to the main controller)       |
 | `activeComponent`                       | the control the cursor is on (+ an `activeComponent` event on change) |
 | `ignoreInputWhenWindowInactive`         | drop `frameUpdate` input while the window has no focus (default true) |
+| `analogScrollSpeed`                     | `ui_scroll` speed, px/frame at full deflection (default 18)           |
+
+### Scrolling the view
+
+The left stick and the d-pad move the **cursor**; `ui_scroll` moves the **view**. It is the wheel a
+gamepad never had, and without it a long panel is only readable by walking a cursor through every
+row — and a page with nothing selectable on it is not readable at all.
+
+Nothing has to be wired up: `frameUpdate` reads `ips.ui.ui_scroll` and drives one
+`DguScrollContainer` with it. controlwrap fills that field from a pad's right stick, and keeps it
+alive through a `update(true)` UI-only flush (it lives on `systemInput`, not `gameInput`) — the
+name is the intent rather than the device, so a wheel or a touch drag can feed the same path.
+
+Which container moves is decided entirely by where the cursor is: the innermost scrollable ancestor
+of the selection whose content does not fit. So two lists side by side scroll independently, and
+the menu under an open modal is never reachable. Reaching the end is a **hard stop** — the view
+stays at the bottom, and the input is not passed outward to some other container. With several
+participants, each seat scrolls its own container with its own controller. The selection never
+moves, so no control ever sees the input.
+
+Scrolling also **outranks cursor-follow**: a container normally keeps the selected row in view and
+re-asserts it on every re-render, which would drag the view back up the moment anything redrew.
+Once the reader has scrolled, that stops until the cursor really moves — press up or down and the
+view goes to the new selection again. Set `readerScrolled` from a subclass to claim the same
+priority for a wheel or drag handler of your own.
+
+Scroll something that is not a `DguScrollContainer` by implementing `UIScrollable`
+(`canAnalogScroll()` / `analogScroll(dx, dy)`) — the check is duck-typed.
 
 ### Input while the window is not focused
 

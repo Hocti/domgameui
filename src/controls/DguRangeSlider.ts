@@ -7,6 +7,17 @@ import type { UIInput } from '../interface/UIInterface';
 export abstract class DguRangeSlider extends DguControl implements UIInput<number> {
 	static readonly tag: string = 'dgu-range-slider';
 
+	/**
+	 * The whole range is observed, not just the value: what a slider *may* be set to can depend on
+	 * the machine (how small a window this screen allows, how loud a device goes), and a panel that
+	 * stays mounted while that changes would otherwise keep offering the old span. Re-parsing on
+	 * change also re-clamps the value, so a stored setting that has just become impossible is
+	 * corrected rather than displayed.
+	 *
+	 * See DguSelector for why an attribute write never dispatches `callback`.
+	 */
+	static observedAttributes = [...DguControl.observedAttributes, 'value', 'min', 'max', 'each'];
+
 	min: number = 0;
 	max: number = 100;
 	each: number = 1;
@@ -31,6 +42,21 @@ export abstract class DguRangeSlider extends DguControl implements UIInput<numbe
 	}
 	setVal(v: number): void {
 		this.value = clamp(v, this.min, this.max);
+	}
+
+	attributeChangedCallback(name: string, old: string | null, value: string | null): void {
+		if (name !== 'value' && name !== 'min' && name !== 'max' && name !== 'each') {
+			super.attributeChangedCallback(name, old, value);
+			return;
+		}
+		if (!this._parsed) return; // connectedCallback parses all four itself, callback-free
+		const n = Number(value);
+		if (value === null || Number.isNaN(n)) return;
+		if (name !== 'value') this[name] = n;
+		const next = clamp(name === 'value' ? n : this._value, this.min, this.max);
+		if (next === this._value && name === 'value') return;
+		this._value = next;
+		this.requestUpdate();
 	}
 
 	connectedCallback(): void {

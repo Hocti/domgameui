@@ -80,6 +80,37 @@ export interface UIInput<T extends inputType> extends UISelectable {
 	setVal(val: T): void;
 }
 
+/**
+ * A container the right stick can scroll (see `DguScrollContainer`).
+ *
+ * Duck-typed like {@link isPartitioned} rather than imported, so this interface module keeps
+ * depending on no container implementation — and so an app that scrolls something of its own
+ * (a canvas viewport, a chat log) can join in by implementing the two methods.
+ */
+export interface UIScrollable {
+	/**
+	 * Whether this container scrolls **at all** — i.e. its content does not fit.
+	 *
+	 * Deliberately not "can it move in this direction right now": a container sitting at its
+	 * bottom is still the container the cursor is in, and it stays there. Were it to answer no
+	 * at the end, the input would fall through to something further out and the view would jump
+	 * somewhere else the moment the list ran out — which is exactly the behaviour a scrollbar
+	 * does not have. The one thing this *does* filter out is a container whose content happens
+	 * to fit, which is not a scrollable thing on screen at all (a `dgu-grid` inside a
+	 * `dgu-scroll` is usually one of these) and must not swallow the input from the real one.
+	 */
+	canAnalogScroll(): boolean;
+	/**
+	 * Scroll by `dx`/`dy` layout px (negative = towards the top / left), clamped at both ends.
+	 * True when it actually moved.
+	 */
+	analogScroll(dx: number, dy: number): boolean;
+}
+
+export function isUIScrollable(element: any): element is UIScrollable {
+	return typeof element?.analogScroll === 'function' && typeof element?.canAnalogScroll === 'function';
+}
+
 export function isUIChild(element: any): boolean {
 	return element && element.getParent && typeof element.getParent === 'function';
 }

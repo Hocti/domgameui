@@ -107,6 +107,59 @@ for screens/panels; `DguContainer` adds the UIChild methods to become a containe
    toolbar): closed, it makes no claim on left/right at all — confirm opens it, and only then do
    up/down (choose) and confirm/cancel (commit/discard) belong to it.
 
+7. **A control never edits a value it was *given*.** lit-html skips an attribute whose value equals
+   the one it last committed, so a control that quietly moves on from its binding can never be told
+   to move back — the binding "changes" to something lit already believes it wrote, nothing is
+   written, and the control keeps its own version for the rest of its life. Two consequences, both
+   of which shipped as bugs:
+
+   - `DguKeyListenButton` **applies** the key it resolved (`onRebound`) and **announces** it
+     (`callback`), but goes on drawing whatever `key-name` says. So **the owner must re-render on
+     `callback`**, and a remap panel that forgets it is broken twice: the rows never show the new
+     key, *and* "Reset to default" then appears dead, because the mapping really is restored and
+     lit declines to rewrite an attribute it thinks is already right.
+   - Anything a control derives from an attribute has to be re-derived when that attribute changes,
+     not parsed once on connect. `DguSelector` / `DguDropdown` therefore observe **`options`** as
+     well as `value`: what may be chosen is usually discovered (the monitors attached, the profiles
+     saved so far), and a row whose list is stale does not offer the thing the player came for. A
+     value that survives the new list is kept; one that does not falls back to the first option and
+     *does* fire `callback`, because the app asked for something that no longer exists.
+
+8. **`ui_scroll` = scroll the view.** `DguScrollContainer` implements `UIScrollable`, and `UIMaster`
+   drives it every frame from `ips.ui.ui_scroll` (per seat, from each participant's own controller,
+   once more than one participant exists). controlwrap fills that field from a pad's **right
+   stick**, but it is named for the intent, so a wheel or a touch drag can feed the same path
+   later. It moves the **view**, never the cursor, so no control ever sees it and nothing can
+   consume it.
+
+   Exactly one container moves: the innermost `UIScrollable` ancestor of that cursor **whose
+   content does not fit**. That keeps two lists side by side independent, and leaves the screen
+   under an open modal alone. Note what it is *not*: the container does not give the input up when
+   it reaches its end — the view stops at the bottom and stays there, because a list that jumps
+   somewhere else the instant it runs out is neither what a scrollbar does nor what "only the
+   container the cursor is in" says. The "content does not fit" test is there for one case only: a
+   `dgu-grid` is a scroll container by inheritance and normally sits inside a real `dgu-scroll`
+   with its own overflow off, and it must not swallow the input from the container that does
+   scroll.
+
+   With no cursor at all (a screen of plain content) it falls back to the active screen's cursor
+   chain, so a credits roll is still readable on a pad. Speed is `UIMaster.analogScrollSpeed`
+   px/frame at full deflection.
+
+   **Scrolling outranks cursor-follow** (`DguScrollContainer.readerScrolled`). The two are rival
+   answers to "where should the view be", and cursor-follow speaks constantly: `setCursor` is
+   called on *every* re-render (`DguParent.updated` → `autoFindCursor` → `setCursor(cursorChild)`)
+   with the same cursor, i.e. saying nothing has changed while yanking the view back to the
+   selected row. Once the reader has scrolled, that is ignored until the cursor **really** moves —
+   a `setCursor` with a *different* child. The selection is left where it was, off-screen and all;
+   one press of up or down re-takes the view and brings the new selection into view, which is both
+   the obvious gesture and the one that says where the player wants to be. A container that
+   scrolls by some other means (a wheel handler, a drag) claims the same priority by setting that
+   protected field.
+
+   An app that scrolls something of its own can join in by implementing `canAnalogScroll()` /
+   `analogScroll(dx, dy)` — `isUIScrollable` is duck-typed, like `isPartitioned`.
+
 ## Writing a component
 
 ```ts

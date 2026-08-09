@@ -1,4 +1,13 @@
 export { UIMaster } from './core/UIMaster';
+export { UICommandCenter } from './core/UICommandCenter';
+export type {
+	UICommand,
+	OrderedUICommand,
+	UISnapshot,
+	UICommandHandler,
+	UISnapshotHandler,
+	UIApplyResult,
+} from './core/UICommandCenter';
 export { DguElement } from './core/DguElement';
 export type { ContextAction, ContextInfo } from './core/DguElement';
 export { DguMouseClose } from './core/DguMouseClose';
