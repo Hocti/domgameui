@@ -1,6 +1,7 @@
 import { html, type TemplateResult } from 'lit-html';
 import { Input, LR, YES } from 'controlwrap';
 import { DguControl } from './DguControl';
+import type { HintEntry } from '../hud/hintSource';
 import type { UIInput } from '../interface/UIInterface';
 
 export abstract class DguSelector extends DguControl implements UIInput<string> {
@@ -101,6 +102,19 @@ export abstract class DguSelector extends DguControl implements UIInput<string> 
 		if (id < 0) id = this.optionArray.length - 1;
 		else if (id >= this.optionArray.length) id = 0;
 		this.value = this.optionArray[id];
+	}
+
+	/**
+	 * Left/right is the gesture worth naming. Confirm also advances one step, so it is claimed
+	 * but not printed — repeating "Change" twice teaches nothing, and letting the screen's
+	 * "Confirm" show through would suggest a press does something different here.
+	 */
+	getHints(): HintEntry[] {
+		if (this.lock) return [{ action: ['left', 'right', 'confirm'], label: 'Change', show: false }];
+		return [
+			{ action: ['left', 'right'], label: 'Change' },
+			{ action: 'confirm', label: 'Change', show: false },
+		];
 	}
 
 	captureInput(ip: Input): boolean {

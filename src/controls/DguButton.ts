@@ -1,6 +1,7 @@
 import { html, type TemplateResult } from 'lit-html';
 import { Input, YES } from 'controlwrap';
 import { DguControl } from './DguControl';
+import type { HintEntry } from '../hud/hintSource';
 
 /**
  * Pressable control. Subclasses override `render()` for looks and `onPress()` for
@@ -8,6 +9,15 @@ import { DguControl } from './DguControl';
  */
 export abstract class DguButton extends DguControl {
 	static readonly tag: string = 'dgu-button';
+
+	/**
+	 * A locked button still claims `confirm`, it just prints nothing: the press really does
+	 * nothing here, so letting the screen's generic "Confirm" show through would be a lie. Why
+	 * it is locked is the help hint's job (`lockhelp`), not the legend's.
+	 */
+	getHints(): HintEntry[] {
+		return [{ action: 'confirm', label: 'Confirm', show: !this.lock }];
+	}
 
 	protected firstUpdated(): void {
 		const target = this.querySelector('.dgu-hit') ?? this;

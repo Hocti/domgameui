@@ -3,6 +3,8 @@ import { Input, UDLRpressing } from 'controlwrap';
 import { DguContainer } from './DguContainer';
 import { clamp } from '../util/misc';
 import type { UIChild, UIScrollable } from '../interface/UIInterface';
+import type { HintEntry } from '../hud/hintSource';
+import { notifyHintsChanged } from '../hud/hintSource';
 
 /**
  * Scrollable list: keeps the cursor child in view, or free-scrolls with analog when
@@ -69,6 +71,18 @@ export abstract class DguScrollContainer extends DguContainer implements UIScrol
 	}
 
 	/**
+	 * Right-stick scrolling is invisible, so it is worth a hint — but only where it does
+	 * something. An empty list when the content fits, deliberately **not** a silenced claim: a
+	 * `dgu-grid` is a scroll container by inheritance and usually fits, and were it to claim the
+	 * slot it would shadow the real `dgu-scroll` around it and the hint would vanish exactly
+	 * where the gesture works. This is the same trap `canAnalogScroll` exists to avoid in the
+	 * routing (see UIMaster.findScrollTarget).
+	 */
+	getHints(): HintEntry[] {
+		return this.canAnalogScroll() ? [{ action: 'ui_scroll', label: 'Scroll' }] : [];
+	}
+
+	/**
 	 * Both ends are hard stops — reaching the bottom leaves the view *at* the bottom. Nothing
 	 * wraps round to the top, nothing is handed on to a container further out, and nothing pulls
 	 * it back to the cursor ({@link readerScrolled}): the stick belongs to the container the
@@ -99,6 +113,20 @@ export abstract class DguScrollContainer extends DguContainer implements UIScrol
 	connectedCallback(): void {
 		super.connectedCallback();
 		if (this.hasAttribute('float')) this.useFloat = true;
+	}
+
+	/** Whether the content fit, last time anyone asked — see {@link updated}. */
+	private wasScrollable = false;
+
+	protected updated(): void {
+		super.updated();
+		// A list becoming (or ceasing to be) scrollable changes the legend, and it happens
+		// without a cursor move or a screen change — the two things the hint bar hears about.
+		// Nothing else can notice it, because only this container measures itself.
+		const can = this.canAnalogScroll();
+		if (can === this.wasScrollable) return;
+		this.wasScrollable = can;
+		notifyHintsChanged();
 	}
 
 	setCursor(com?: UIChild, autoActive: boolean = true): void {

@@ -1,6 +1,7 @@
 import { html, type TemplateResult } from 'lit-html';
 import { Input, YES } from 'controlwrap';
 import { DguControl } from './DguControl';
+import type { HintEntry } from '../hud/hintSource';
 import type { UIInput } from '../interface/UIInterface';
 
 export abstract class DguCheckBox extends DguControl implements UIInput<boolean> {
@@ -30,6 +31,11 @@ export abstract class DguCheckBox extends DguControl implements UIInput<boolean>
 		target.addEventListener('click', () => {
 			if (!this.lock && !this.unselectable) this.value = !this.value;
 		});
+	}
+
+	/** `confirm` flips it. Saying "Toggle" is the whole reason a row declares its own hint. */
+	getHints(): HintEntry[] {
+		return [{ action: 'confirm', label: 'Toggle', show: !this.lock }];
 	}
 
 	captureInput(ip: Input): boolean {

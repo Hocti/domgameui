@@ -1,6 +1,7 @@
 import { html, type TemplateResult } from 'lit-html';
 import { Input, LR, UDLRpressing } from 'controlwrap';
 import { DguControl } from './DguControl';
+import type { HintEntry } from '../hud/hintSource';
 import { clamp } from '../util/misc';
 import type { UIInput } from '../interface/UIInterface';
 
@@ -74,6 +75,19 @@ export abstract class DguRangeSlider extends DguControl implements UIInput<numbe
 
 	add(delta: -1 | 1): void {
 		this.value = clamp(this._value + delta * this.each, this.min, this.max);
+	}
+
+	/**
+	 * Confirm does nothing on a slider — `captureInput` below reads left/right and nothing else.
+	 * Claiming it silently is what stops the screen's "Confirm" from promising a press that has
+	 * no effect, which was the most misleading line in the old fixed legend.
+	 */
+	getHints(): HintEntry[] {
+		if (this.lock) return [{ action: ['left', 'right', 'confirm'], label: 'Adjust', show: false }];
+		return [
+			{ action: ['left', 'right'], label: 'Adjust' },
+			{ action: 'confirm', label: 'Adjust', show: false },
+		];
 	}
 
 	captureInput(ip: Input): boolean {

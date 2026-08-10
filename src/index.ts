@@ -74,7 +74,19 @@ export type { AlertType } from './panels/AlertPanel';
 export { setHintTranslator, hintText, playerAction } from './hud/hints';
 export type { HintAction } from './hud/hints';
 export { DguControlHintBar } from './hud/DguControlHintBar';
-export type { ControlHint, ControlHintKey } from './hud/DguControlHintBar';
+export type { ControlHintGroup, ControlHintToken } from './hud/DguControlHintBar';
+export { collectHints, isHintSource, actionsOf, notifyHintsChanged, onHintsChanged } from './hud/hintSource';
+export type { HintEntry, HintActionName, HintSource } from './hud/hintSource';
+export {
+	hintPlayerIndex,
+	hintGlyphCtx,
+	hintIsKeyboard,
+	hintsSuppressed,
+	setHintsSuppressed,
+	resolveHintKeys,
+	watchHintDevice,
+} from './hud/hintDevice';
+export type { HintKeyPiece } from './hud/hintDevice';
 export { DguHelpHintBar } from './hud/DguHelpHintBar';
 export { DguKeyText } from './hud/DguKeyText';
 export { renderKeyText, parseKeyText, resolveGlyphToken, renderKeyName, resolveKeyName } from './hud/keyGlyph';

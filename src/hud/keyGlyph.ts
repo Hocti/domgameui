@@ -5,8 +5,8 @@
 // Resolution order for a token, first hit wins:
 //   1. a player's mapping — `%confirm%` / `%attack%` become whatever *that* player pressed to
 //      do it (a key cap on keyboard, a pad button on a pad). Only when a mapping is supplied.
-//   2. a direction — `%left%`, `%dpad_6%`, `%L_up%`, `%L_double_right%`, `%L3%`: the
-//      controller-agnostic common sheet.
+//   2. a direction — `%left%`, `%dpad_6%`, `%L_up%`, `%L_double_right%`, `%L3%`, or a whole axis
+//      `%dpad_lr%` / `%L_all%`: the controller-agnostic common sheet.
 //   3. a pad button — `%a%`, `%rt%`, `%right_trigger%`: the vendor sheet, whichever family
 //      `font` names.
 //   4. a keyboard key — `%Enter%`, `%KeyW%`, `%Esc%`: the key-cap sheet.
@@ -20,6 +20,7 @@ import {
 	fontFamily,
 	glyphChar,
 	installPadFonts,
+	isDirectionCombo,
 	kbGlyphChar,
 	numpadDirection,
 	stickPressGlyphChar,
@@ -192,9 +193,10 @@ function resolveDirection(low: string): KeyGlyph | undefined {
 	if (low === 'l3') return { char: stickPressGlyphChar('lstick'), family: COMMON_FONT_FAMILY };
 	if (low === 'r3') return { char: stickPressGlyphChar('rstick'), family: COMMON_FONT_FAMILY };
 
-	//a bare direction is the d-pad: `%left%`
+	//a bare direction is the d-pad: `%left%`, `%lr%`
 	const bare = toDirection(low);
 	if (bare) return { char: directionGlyphChar('dpad', bare), family: COMMON_FONT_FAMILY };
+	if (isDirectionCombo(low)) return { char: directionGlyphChar('dpad', low), family: COMMON_FONT_FAMILY };
 
 	const m = DIR_TOKEN.exec(low);
 	if (!m) return undefined;
@@ -202,6 +204,9 @@ function resolveDirection(low: string): KeyGlyph | undefined {
 	const word = m[3] ?? '';
 
 	if (word === 'press') return source === 'dpad' ? undefined : common(`${source}_press`);
+
+	//an axis rather than a press: `%dpad_lr%`, `%l_all%` — never a double-tap
+	if (isDirectionCombo(word)) return { char: directionGlyphChar(source, word), family: COMMON_FONT_FAMILY };
 
 	const direction = toDirection(word);
 	if (direction === undefined) return undefined;

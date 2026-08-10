@@ -622,6 +622,25 @@ export class UIMaster extends EventTarget implements ActiveComponentHost {
 	}
 
 	/**
+	 * The screen or top panel currently taking input. Read it to know *what* the player is
+	 * looking at — a hint bar bounds its walk up the tree with this, so a cursor left behind
+	 * under an open modal cannot contribute to the modal's legend.
+	 */
+	public get activeRoot(): UIParentRoot | undefined {
+		return this.activeUI;
+	}
+
+	/** Where input goes when nothing is selected: the deepest cursor container. */
+	public get cursorTarget(): UIChild | undefined {
+		return this.activeChild;
+	}
+
+	/** The per-participant equivalent of {@link cursorTarget}. */
+	public cursorTargetOf(pid: ParticipantId): UIChild | undefined {
+		return this.cursors.get(pid)?.child;
+	}
+
+	/**
 	 * The control the cursor is on, if any. Read it to describe the selection — that is what a
 	 * help-hint bar does; pair it with the `activeComponent` event to follow the cursor.
 	 *
@@ -798,6 +817,10 @@ export class UIMaster extends EventTarget implements ActiveComponentHost {
 		this._noSelectableUI = undefined; // a screen shown again may have grown selectables
 		this._noSelectablePids.clear();
 		debugOverlay.update('setActiveUI', ui.tagName);
+		// A screen of plain content seats no cursor, so `activeComponent` never fires for it —
+		// anything describing "the screen we are on" (a control-hint bar) would otherwise still
+		// be describing the previous one.
+		this.dispatchEvent(new CustomEvent('activeRoot', { detail: { root: ui } }));
 
 		if (this.participants.size > 1) {
 			for (const p of this.participants.local()) {

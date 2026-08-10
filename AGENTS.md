@@ -48,7 +48,9 @@ for screens/panels; `DguContainer` adds the UIChild methods to become a containe
 | `src/containers/*` | DguParent/DguContainer/DguScreen/DguPanel + list/hori/grid/scroll/tab |
 | `src/panels/AlertPanel.ts` | `AlertPanel.alert/confirm/use` + `DguAlertPanel` |
 | `src/hud/hints.ts` | shared hint vocabulary: `HintAction`, `playerAction`, the `setHintTranslator` i18n hook |
-| `src/hud/DguControlHintBar.ts` | control hints: which button does what — clickable key tokens (→ `UIMaster.sendUITap`) |
+| `src/hud/DguControlHintBar.ts` | control hints: which button does what — collects from the cursor's tree, clickable key tokens (→ `UIMaster.sendUITap`) |
+| `src/hud/hintSource.ts` | the `getHints()` protocol + the collector: nearest wins, `show:false` shadows, `null` silences |
+| `src/hud/hintDevice.ts` | who is driving and which of *their* keys to name (`preserveNavKeys`, virtual-pad suppression) |
 | `src/hud/DguHelpHintBar.ts` | help hints: what the *selected* control does — pure text, follows `activeComponent` |
 | `src/interface/UIInterface.ts` | UI/UIParent/UIChild/UISelectable interfaces + type guards |
 | `src/util/*` | misc / input / parent / size / debugOverlay |

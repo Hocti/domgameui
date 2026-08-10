@@ -1,6 +1,7 @@
 import { html, type TemplateResult } from 'lit-html';
 import { Input, YES } from 'controlwrap';
 import { DguControl } from './DguControl';
+import type { HintEntry } from '../hud/hintSource';
 
 /**
  * A remap button: while listening it swallows all input, waits for the app to resolve a new key
@@ -97,6 +98,15 @@ export abstract class DguKeyListenButton extends DguControl {
 				this.requestUpdate();
 			}
 		);
+	}
+
+	/**
+	 * While listening the row swallows everything, so *no* hint is true then — not even the
+	 * screen's Back. `null` is the way to say that; `[]` would let the outer levels speak.
+	 */
+	getHints(): HintEntry[] | null {
+		if (this.listening) return null;
+		return [{ action: 'confirm', label: 'Rebind', show: !this.lock }];
 	}
 
 	captureInput(ip: Input): boolean {

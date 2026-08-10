@@ -1,6 +1,7 @@
 import { html, type TemplateResult } from 'lit-html';
 import { Input, LR, YES } from 'controlwrap';
 import { DguControl } from './DguControl';
+import type { HintEntry } from '../hud/hintSource';
 import { currentParticipant, type ParticipantId } from '../core/participants';
 import type { UIInput } from '../interface/UIInterface';
 
@@ -115,6 +116,15 @@ export abstract class DguRadioGroup extends DguControl implements UIInput<string
 	 * Consumed either way, and for the reason above: an unhandled confirm bubbles to the container,
 	 * which reads it as a press on whatever it holds.
 	 */
+	/** Left/right walks the options; confirm only flips a two-option group — see DguSelector. */
+	getHints(): HintEntry[] {
+		if (this.lock) return [{ action: ['left', 'right', 'confirm'], label: 'Change', show: false }];
+		return [
+			{ action: ['left', 'right'], label: 'Change' },
+			{ action: 'confirm', label: 'Change', show: false },
+		];
+	}
+
 	captureInput(ip: Input): boolean {
 		const lr = LR(ip);
 		if (lr) {

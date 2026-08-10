@@ -3,6 +3,7 @@ import { Input, LR, L1R1 } from 'controlwrap';
 import { DguContainer } from './DguContainer';
 import { getUIChildren } from '../util/parent';
 import { isUIChild, UIChild } from '../interface/UIInterface';
+import type { HintEntry } from '../hud/hintSource';
 
 export type TabSwitchType = 'shoulder' | 'arrow' | 'none';
 
@@ -95,6 +96,17 @@ export abstract class DguTabContainer extends DguContainer {
 		this.getChildren(true);
 		if (this.findAndActiveFirstSelectable()) return;
 		if (tries < 5) requestAnimationFrame(() => this.selectFirstOfActiveTab(tries + 1));
+	}
+
+	/**
+	 * Which keys walk the tabs, said by the thing that reads them. A single tab is not a choice,
+	 * so it gets no hint — the strip is still drawn, but there is nowhere to go.
+	 */
+	getHints(): HintEntry[] {
+		if (this.tabs.length < 2) return [];
+		if (this.switchType === 'shoulder') return [{ action: ['prevTab', 'nextTab'], label: 'Switch tab' }];
+		if (this.switchType === 'arrow') return [{ action: ['left', 'right'], label: 'Switch tab' }];
+		return [];
 	}
 
 	captureInput(ip: Input): boolean {

@@ -1,6 +1,7 @@
 import { html, type TemplateResult } from 'lit-html';
 import { Input, UIButton, pressing } from 'controlwrap';
 import { DguButton } from './DguButton';
+import type { HintEntry } from '../hud/hintSource';
 
 /**
  * A button that only fires once it has been **held** for {@link holdMs}. Releasing early
@@ -126,6 +127,11 @@ export abstract class DguHoldButton extends DguButton {
 	/** A tap must not fire this button — only a completed hold does. */
 	protected get pressOnTap(): boolean {
 		return false;
+	}
+
+	/** A hold is invisible — nothing about the control says it wants more than a tap. */
+	getHints(): HintEntry[] {
+		return [{ action: 'confirm', label: 'Hold', show: !this.lock }];
 	}
 
 	captureInput(ip: Input): boolean {
