@@ -80,6 +80,10 @@ export abstract class DguTabContainer extends DguContainer {
 		this._selectFirstAfterSwitch = true;
 		this.requestUpdate();
 	};
+	/** Which tab is showing (index into {@link tabs}). Change it with {@link switchTab}. */
+	get activeTabIndex(): number {
+		return this.currentTabIndex;
+	}
 	nextTab = (): void => this.switchTab(this.currentTabIndex + 1);
 	prevTab = (): void => this.switchTab(this.currentTabIndex - 1);
 

@@ -54,6 +54,7 @@ for screens/panels; `DguContainer` adds the UIChild methods to become a containe
 | `src/hud/DguHelpHintBar.ts` | help hints: what the *selected* control does — pure text, follows `activeComponent` |
 | `src/interface/UIInterface.ts` | UI/UIParent/UIChild/UISelectable interfaces + type guards |
 | `src/util/*` | misc / input / parent / size / debugOverlay |
+| `src/util/reachability.ts` | `auditReachability` — finds controls a pad cannot reach by pressing real navigation through `UIMaster.frameUpdate` (see `docs/guide.md`) |
 | `templates/components/*.ts` | 14 copy-to-own components (Tailwind-styled; templates may use tailwind — they become app files) |
 | `bin/add.mjs` | the `domgameui add` / `list` CLI |
 | `demo/` | canonical manual-test app (subclass API) |

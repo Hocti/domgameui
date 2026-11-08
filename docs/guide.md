@@ -42,6 +42,52 @@ property 並 `requestUpdate`。boolean attribute「存在 = true」。
 - `captureInput(ip)`：方向鍵行 cursor（受 `static ignoreX/ignoreY` 限制）；否則行 `bindButton` 綁定
 - `List` = `ignoreX`（上下），`Hori` = `ignoreY` + `loopCursor`（左右環繞）
 
+## Pad reachability audit (`auditReachability`)
+
+Every selectable control has to be reachable with navigation alone — a control only a mouse can
+get to is a bug, and the person testing usually has a mouse. `auditReachability(root, opts?)`
+(`src/util/reachability.ts`) finds the islands by machine:
+
+```ts
+import { auditReachability, describeElement, formatReachability } from 'domgameui';
+
+const r = await auditReachability(UIMaster.instance.activeRoot!); // PRIMARY's cursor
+expect(r.unreachable.map(describeElement), formatReachability(r)).toEqual([]);
+
+await auditReachability(screen, { participant: 'seat-1' }); // one couch cursor
+```
+
+How it works — and why it is not a DOM walk: it starts at the participant's selection, puts the
+cursor on each control it has found (`active = true`, what a hover does), presses `up`, `down`,
+`left`, `right`, `prevTab` and `nextTab` through **`UIMaster.frameUpdate`** — the entry point a
+real pad press arrives at — and records where the cursor lands. So the control, every container
+above it, the screen's own `captureInput` / `captureAllInput` (a `moveBetweenGroups` router, an
+LB/RB column walk), `next-*`, grids, partitions and tab strips all behave exactly as in play.
+Anything never landed on is reported in `unreachable`; `edges` records every press
+(`move` / `stay` / `value` / `lost`).
+
+"Selectable" is the library's own rule: a `UISelectable` under `root`, not `unselectable` (a
+`lock`ed control still counts — it is a cursor stop), owned by `root` rather than a nested
+screen, not inside a `DguPartition` that refuses the participant, and not inside a
+`hidden`/`inert` element other than a tab container's stash.
+
+It leaves the UI as it found it: every participant's cursor slot in every parent, each control's
+`active` flags, UIMaster's cursor state, `cursorSelectable`, the showing tab and scroll positions
+are snapshotted and restored. A press that changes a value (a selector eating left/right) has the
+value put back with `setVal`, and `callback` / `advisorycursor` are swallowed while it runs, so
+the app never hears either value.
+
+Limits: only navigation is pressed — never confirm/cancel — so a control that opens only after
+*doing* something is audited per state (commit, then audit again; the union must cover
+everything). Side effects a press has beyond a control's value (an advisory cursor, a sound) are
+not undone. A press that opens or closes a screen aborts the audit with an error.
+
+Two things the audit makes obvious about `next-*`: it is read from **the parent's own cursor
+child**, by the parent that handles the press, and only on an axis that parent does not ignore —
+so `next-down` inside a `Hori` (`ignoreY`) is dead, and a leaf's `next-*` can only name a sibling
+inside the same container. It bridges two containers only when it sits on the container element
+and their common parent walks that axis.
+
 ## UIMaster orchestration
 
 5 個 layer：`bg / game / main / panel / fg`（`dgu-root > dgu-layer`）。

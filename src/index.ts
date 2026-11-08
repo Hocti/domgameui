@@ -99,6 +99,14 @@ export { clamp, delay, nextTick, deepEqual, getRect, removeElementWithIndex } fr
 export { reactive } from './util/reactive';
 export { anyPress, anyPlayerPress } from './util/input';
 export { getParent, getRoot, getUIChildren, setParentsCursorToMe } from './util/parent';
+// Rule 13 by machine: which controls a pad can never reach (see util/reachability.ts, docs/guide.md).
+export { auditReachability, describeElement, formatReachability } from './util/reachability';
+export type {
+	ReachabilityReport,
+	ReachabilityOptions,
+	ReachabilityEdge,
+	ReachabilityOutcome,
+} from './util/reachability';
 
 export { html } from 'lit-html';
 export type { TemplateResult } from 'lit-html';

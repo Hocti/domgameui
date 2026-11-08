@@ -33,6 +33,9 @@ const LAYER_NAMES = ['bg', 'game', 'main', 'panel', 'fg'] as const;
  * the single-participant path — see the `participants` field on `UIMaster`. */
 type ParticipantCursor = { component?: UISelectable; child?: UIChild; hadActive: boolean };
 
+/** @internal A copy of one participant's {@link ParticipantCursor}, for `_saveCursor`/`_restoreCursor`. */
+export type CursorState = { component?: UISelectable; child?: UIChild; hadActive: boolean };
+
 export class UIMaster extends EventTarget implements ActiveComponentHost {
 	//static================================================================
 
@@ -1139,6 +1142,44 @@ export class UIMaster extends EventTarget implements ActiveComponentHost {
 				}
 			});
 		});
+	}
+
+	//reachability audit (util/reachability.ts)=====================================
+	// The audit moves a real cursor around with real presses and must leave it exactly where it
+	// found it. Everything else it touches is public (parent cursor slots, control `active`
+	// flags); these two are the part only UIMaster holds. Not API — the names say so.
+
+	/** @internal Everything UIMaster itself holds about `pid`'s cursor, for an exact restore. */
+	public _saveCursor(pid: ParticipantId): CursorState {
+		if (this.participants.size > 1) {
+			const c = this.cursorSlot(pid);
+			return { component: c.component, child: c.child, hadActive: c.hadActive };
+		}
+		return { component: this._activeComponent, child: this.activeChild, hadActive: this._hadActive };
+	}
+
+	/**
+	 * @internal Put back what {@link _saveCursor} returned. No arbitration and no side effects
+	 * beyond the selection-changed event: the controls' own `active` flags are restored by the
+	 * caller, which snapshotted them all.
+	 */
+	public _restoreCursor(pid: ParticipantId, s: CursorState): void {
+		if (this.participants.size > 1) {
+			const c = this.cursorSlot(pid);
+			const changed = c.component !== s.component;
+			c.component = s.component;
+			c.child = s.child;
+			c.hadActive = s.hadActive;
+			if (changed) this.emitParticipantCursor(pid);
+			return;
+		}
+		const changed = this._activeComponent !== s.component;
+		this._activeComponent = s.component;
+		this.activeChild = s.child;
+		this._hadActive = s.hadActive;
+		debugOverlay.update('activeComponent', s.component?.tagName);
+		debugOverlay.update('activeChild', s.child?.tagName);
+		if (changed) this.emitActiveComponent();
 	}
 
 	/** Per-participant equivalent of `removeIfActive`'s body — clears `com` out of *every*
