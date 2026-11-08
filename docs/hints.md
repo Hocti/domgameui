@@ -176,7 +176,7 @@ const DEFAULTS: HintEntry[] = [
 ];
 
 export class ControlHintBar extends DguControlHintBar {
-	static readonly tag = 'pong-controlhints';
+	static readonly tag = 'app-controlhints';
 	protected defaults = DEFAULTS;
 }
 ```
@@ -209,18 +209,18 @@ attributes:
 
 ```ts
 // in a screen's render() — the same lit template that draws the control
-return html`<pong-list>
-	<pong-btn help=${t2('One quick match against the computer — no lobby, last rules used.')}>
+return html`<app-list>
+	<app-btn help=${t2('One quick match against the computer — no lobby, last rules used.')}>
 		${t('Single Play (vs CPU)')}
-	</pong-btn>
-	<pong-btn
+	</app-btn>
+	<app-btn
 		lock
 		help=${t2('Gather 2–4 players in the lobby.')}
 		lockhelp=${t2('Connect a second controller to play with a friend.')}
 	>
 		${t('Start Game')}
-	</pong-btn>
-</pong-list>`;
+	</app-btn>
+</app-list>`;
 ```
 
 | Attribute / property | When it shows                 | Write                                   |
@@ -246,7 +246,7 @@ every cursor move (and mouse hover — hovering moves the selection). You only s
 
 ```ts
 export class HelpHintBar extends DguHelpHintBar {
-	static readonly tag = 'pong-helphints';
+	static readonly tag = 'app-helphints';
 	fallback = ''; // shown when nothing is selected / the selection says nothing
 	hideWhenEmpty = true; // hide the element entirely rather than show an empty line
 
@@ -280,9 +280,9 @@ in one element (multiplay-template: `games/multiplay-template/src/components/Hud
 
 ```ts
 export class Hud extends DguElement {
-	static readonly tag = 'pong-hud';
+	static readonly tag = 'app-hud';
 	render() {
-		return html`<pong-helphints></pong-helphints> <pong-controlhints></pong-controlhints>`;
+		return html`<app-helphints></app-helphints> <app-controlhints></app-controlhints>`;
 	}
 }
 
@@ -484,7 +484,7 @@ const DEFAULTS: HintEntry[] = [
 ];
 
 export class ControlHintBar extends DguControlHintBar {
-	static readonly tag = 'pong-controlhints';
+	static readonly tag = 'app-controlhints';
 	protected defaults = DEFAULTS;
 }
 ```
@@ -514,18 +514,18 @@ export class ControlHintBar extends DguControlHintBar {
 
 ```ts
 // in a screen's render() — the same lit template that draws the control
-return html`<pong-list>
-	<pong-btn help=${t2('One quick match against the computer — no lobby, last rules used.')}>
+return html`<app-list>
+	<app-btn help=${t2('One quick match against the computer — no lobby, last rules used.')}>
 		${t('Single Play (vs CPU)')}
-	</pong-btn>
-	<pong-btn
+	</app-btn>
+	<app-btn
 		lock
 		help=${t2('Gather 2–4 players in the lobby.')}
 		lockhelp=${t2('Connect a second controller to play with a friend.')}
 	>
 		${t('Start Game')}
-	</pong-btn>
-</pong-list>`;
+	</app-btn>
+</app-list>`;
 ```
 
 | 屬性／property | 何時顯示               | 內容要寫                 |
@@ -550,7 +550,7 @@ label 同一套規則。不要放 HTML、不要放標記、不要放可點的東
 
 ```ts
 export class HelpHintBar extends DguHelpHintBar {
-	static readonly tag = 'pong-helphints';
+	static readonly tag = 'app-helphints';
 	fallback = ''; // 沒有選中任何東西、或選中的沒有說明時顯示
 	hideWhenEmpty = true; // 沒東西可講時整個元件收起，而不是顯示空白行
 
@@ -580,9 +580,9 @@ setHintTranslator(t);
 
 ```ts
 export class Hud extends DguElement {
-	static readonly tag = 'pong-hud';
+	static readonly tag = 'app-hud';
 	render() {
-		return html`<pong-helphints></pong-helphints> <pong-controlhints></pong-controlhints>`;
+		return html`<app-helphints></app-helphints> <app-controlhints></app-controlhints>`;
 	}
 }
 

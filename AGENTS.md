@@ -103,7 +103,7 @@ for screens/panels; `DguContainer` adds the UIChild methods to become a containe
    problem twice over.
 
 6. **A control that reads left/right belongs in a top-to-bottom list only.** `DguSelector` and
-   `DguRangeSlider` cycle/adjust their value on left/right — put one in a `pong-hori` (or any
+   `DguRangeSlider` cycle/adjust their value on left/right — put one in an `app-hori` (or any
    row) next to another control and the row's own left/right cursor movement is eaten by the
    selector changing its own value instead, so the cursor can never reach the sibling. Use
    `DguDropdown` for a value picker that must sit *beside* other controls (a filter row, a

@@ -7,7 +7,7 @@ import type { UIInput } from '../interface/UIInterface';
  * A selector safe to place *beside* other controls — a filter row, a toolbar.
  *
  * {@link DguSelector} cycles its value on left/right, which is fine as long as it is the only
- * thing in its row: inside a `pong-hori` with siblings to its left or right, every left/right
+ * thing in its row: inside an `app-hori` with siblings to its left or right, every left/right
  * press that should move the cursor to the next filter is instead eaten by the selector
  * changing its own value, and the cursor can never leave it. `DguSelector` (and its close
  * cousins that read left/right, e.g. a range slider) belong in a **top-to-bottom list only** —

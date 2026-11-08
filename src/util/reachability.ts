@@ -449,7 +449,7 @@ export async function auditReachability(root: Element, opts: ReachabilityOptions
 
 /**
  * A readable name for a control in a report: its named ancestors, its tag, `name`/`data-key`,
- * and the start of its text — `pong-settings > pong-list[name=video] > pong-select[name=vsync] "VSync"`.
+ * and the start of its text — `app-settings > app-list[name=video] > app-select[name=vsync] "VSync"`.
  */
 export function describeElement(el: Element): string {
 	const label = (e: Element) => {
