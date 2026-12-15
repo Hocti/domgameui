@@ -103,9 +103,12 @@ The recognised axes are `left+right`, `up+down`, and all four.
 Exactly one device's, never two. `Enter / A — Confirm` tells half its readers about hardware they
 are not holding; the bar asks controlwrap who is driving and names only their key.
 
-- **Who is driving** — `mainControllerIndex` once a seat is claimed, otherwise the last controller
-  that pressed anything, otherwise keyboard 1. A mouse-only player lands on keyboard 1, which is
-  the truth: clicking a hint sends the same input a key would.
+- **Who is driving** — `hintPlayerIndex()`: the last controller that pressed anything the UI
+  heard, otherwise the claimed `mainControllerIndex`, otherwise keyboard 1. The claim never wins
+  over a press: a browser window is often claimed by the click that focused it (keyboard 1) and
+  then played on a pad. A mouse-only player lands on keyboard 1, which is the truth: clicking a
+  hint sends the same input a key would. Code that needs "the device in hand" calls
+  `hintPlayerIndex()`; reading `mainControllerIndex` for it is the bug this replaced.
 - **Which of a keyboard's two layers** — `preserveNavKeys`. With it **on**, the arrows and Enter
   are the navigation keys for everyone whatever they mapped, so those are named. With it **off**
   they belong to a seat like any other key, and the seat's own are named (`W A S D`, `F`, `G`).
@@ -242,7 +245,8 @@ the text has to be computed at runtime.
 ### 3.2 The bar itself
 
 `DguHelpHintBar` listens to the UIMaster's `activeComponent` event, so it re-reads the text on
-every cursor move (and mouse hover — hovering moves the selection). You only subclass it for looks:
+every cursor move (and mouse hover — hovering moves the selection), and re-renders when the device
+in hand changes. You only subclass it for looks:
 
 ```ts
 export class HelpHintBar extends DguHelpHintBar {
@@ -251,7 +255,8 @@ export class HelpHintBar extends DguHelpHintBar {
 	hideWhenEmpty = true; // hide the element entirely rather than show an empty line
 
 	render() {
-		return html`<p class="…">${this.text}</p>`; // `this.text` is already translated
+		// `this.text` is already translated; `this.glyphCtx()` is the device the control hints name
+		return html`<p class="…">${renderKeyText(this.text, this.glyphCtx())}</p>`;
 	}
 }
 ```
@@ -416,8 +421,11 @@ getHints() {
 永遠只有一個裝置的，不會兩個並排。`Enter / A — Confirm` 對一半的讀者來說是在講他手上沒有的硬
 體；提示列會問 controlwrap 現在是誰在操作，只顯示那個人的鍵。
 
-- **誰在操作** —— 有人認領座位後就是 `mainControllerIndex`，否則是最後按過東西的那個控制器，
-  再否則是 keyboard 1。只用滑鼠的人會落到 keyboard 1，而這是實話：點提示送出的輸入跟按鍵一樣。
+- **誰在操作** —— `hintPlayerIndex()`：最後按過、而且 UI 收到的那個控制器；沒有就用已認領的
+  `mainControllerIndex`；再沒有就是 keyboard 1。認領永遠不會蓋過按鍵：瀏覽器視窗常被「聚焦用的
+  那一下點擊」認領成 keyboard 1，之後才拿手把玩。只用滑鼠的人會落到 keyboard 1，而這是實話：點
+  提示送出的輸入跟按鍵一樣。需要「手上那個裝置」的程式碼一律呼叫 `hintPlayerIndex()`，不要讀
+  `mainControllerIndex`。
 - **鍵盤的兩層綁定選哪一層** —— 看 `preserveNavKeys`。**開**的時候，方向鍵與 Enter 對所有人都是
   選單鍵，不論各自設定了什麼，所以顯示那一套。**關**的時候它們跟其他鍵一樣屬於某個座位，就顯示
   該座位自己的（`W A S D`、`F`、`G`）。另一層只補上自己獨有的項目（只有固定表綁了 `nextTab`），
@@ -546,7 +554,7 @@ label 同一套規則。不要放 HTML、不要放標記、不要放可點的東
 ### 3.2 提示列本身
 
 `DguHelpHintBar` 會監聽 UIMaster 的 `activeComponent` 事件，所以游標每次移動（滑鼠 hover 也會
-移動選取）它都會重新讀文字。你只需要為了外觀去繼承它：
+移動選取）它都會重新讀文字；換了手上的裝置，它也會重畫。你只需要為了外觀去繼承它：
 
 ```ts
 export class HelpHintBar extends DguHelpHintBar {
@@ -555,7 +563,8 @@ export class HelpHintBar extends DguHelpHintBar {
 	hideWhenEmpty = true; // 沒東西可講時整個元件收起，而不是顯示空白行
 
 	render() {
-		return html`<p class="…">${this.text}</p>`; // `this.text` 已經翻譯好
+		// `this.text` 已經翻譯好；`this.glyphCtx()` 是操作提示列正在顯示的那個裝置
+		return html`<p class="…">${renderKeyText(this.text, this.glyphCtx())}</p>`;
 	}
 }
 ```

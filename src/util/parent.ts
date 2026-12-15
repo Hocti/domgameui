@@ -1,4 +1,12 @@
-import { UIParent, UIParentRoot, UIChild, isUIChild, isUIParent, isUIParentRoot } from '../interface/UIInterface';
+import {
+	UIParent,
+	UIParentRoot,
+	UIChild,
+	isUIChild,
+	isUIParent,
+	isUIParentRoot,
+	isUICursorRevealer,
+} from '../interface/UIInterface';
 
 export function getParent(self: HTMLElement): UIParent | undefined {
 	let p: HTMLElement | null = self.parentElement;
@@ -32,4 +40,13 @@ export function setParentsCursorToMe(me: UIChild): void {
 	if (!parent) return;
 	if (parent.cursorChild !== me) parent.setCursor(me, false);
 	if (isUIChild(parent)) setParentsCursorToMe(parent as unknown as UIChild);
+}
+
+/** Ask every container around `self` that keeps the cursor visible to do so. */
+export function revealCursorAround(self: HTMLElement): void {
+	let p = getParent(self);
+	while (p) {
+		if (isUICursorRevealer(p)) p.revealCursor();
+		p = isUIChild(p) ? (p as unknown as UIChild).getParent() : undefined;
+	}
 }

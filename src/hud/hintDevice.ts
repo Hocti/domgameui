@@ -7,10 +7,10 @@
 //
 // It answers three questions, in order of how often they bite:
 //
-//   1. *Who is driving?*  — `mainControllerIndex` once a seat is claimed, otherwise the last
-//      controller that pressed anything. Neither alone is enough: the main index is -1 for a
-//      large part of a session (before the title press, and again after it), and in
-//      `UIInputMode.single` every device drives the UI anyway.
+//   1. *Who is driving?*  — the last controller that pressed anything the UI heard, then the
+//      claimed `mainControllerIndex`. The claim is no answer on its own: a browser window needs
+//      a click before it has focus, so the title is often claimed by the mouse (keyboard 1) and
+//      the menus then played on a pad, and in `UIInputMode.single` every device drives the UI.
 //   2. *Which of a keyboard's two binding layers?* — `preserveNavKeys`. With it on, Enter and the
 //      arrows are the navigation keys for everyone whatever they mapped, so those are the keys
 //      worth naming. With it off they belong to a seat like any other key, and each seat
@@ -40,17 +40,20 @@ export type HintKeyPiece = { name: string; action?: string };
 //who is driving==============================================================
 
 /**
- * The controlwrap index whose buttons a hint should name.
+ * The controlwrap index whose buttons a hint should name: whoever last pressed something the UI
+ * heard. controlwrap only counts a device that feeds the UI channel (every device in
+ * `UIInputMode.single`, the main one in `multi`), so a second seat playing a match never takes
+ * the legend over.
  *
- * Falls back to the first keyboard rather than giving up: hints exist to be read before anyone
- * has pressed anything, and on a desktop the keyboard is the safe guess. A mouse-only player
- * lands here too, which is deliberate — clicking a hint sends the same input a key would, so
- * "you are keyboard 1" is the truthful thing to tell them.
+ * Falls back to the claimed main controller, then to the first keyboard: hints exist to be read
+ * before anyone has pressed anything, and on a desktop the keyboard is the safe guess. A
+ * mouse-only player lands here too, which is deliberate — clicking a hint sends the same input a
+ * key would, so "you are keyboard 1" is the truthful thing to tell them.
  */
 export function hintPlayerIndex(): number {
 	const cw = ControlWrap.getInstance();
-	if (cw.mainControllerIndex >= 0) return cw.mainControllerIndex;
 	if (cw.lastInputIndex >= 0) return cw.lastInputIndex;
+	if (cw.mainControllerIndex >= 0) return cw.mainControllerIndex;
 	return ControllerId.KEYBOARD_1;
 }
 

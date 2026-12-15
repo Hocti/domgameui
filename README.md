@@ -143,11 +143,15 @@ stays at the bottom, and the input is not passed outward to some other container
 participants, each seat scrolls its own container with its own controller. The selection never
 moves, so no control ever sees the input.
 
-Scrolling also **outranks cursor-follow**: a container normally keeps the selected row in view and
-re-asserts it on every re-render, which would drag the view back up the moment anything redrew.
-Once the reader has scrolled, that stops until the cursor really moves — press up or down and the
-view goes to the new selection again. Set `readerScrolled` from a subclass to claim the same
-priority for a wheel or drag handler of your own.
+A scroll container keeps the **selected element** in view, however deep it sits — wrap the rows in
+a `dgu-list`, a row of buttons or a grid and the viewport still follows the control the cursor is
+on.
+
+The reader **outranks cursor-follow**: a container re-asserts the selection on every re-render,
+which would drag the view back the moment anything redrew. Once the reader scrolls — right stick,
+wheel, touch, scrollbar, or the mouse moving over the list — the view is theirs until the next
+press of a pad, a key or a hint. Set `readerScrolled` from a subclass to claim the same priority
+for a scrolling gesture of your own.
 
 Scroll something that is not a `DguScrollContainer` by implementing `UIScrollable`
 (`canAnalogScroll()` / `analogScroll(dx, dy)`) — the check is duck-typed.
@@ -317,10 +321,12 @@ The text lives on the controls, not in a list:
 | `lockhelp`      | shown instead while the control is `lock`ed — usually _why_ it is locked |
 | `getHelp()`     | what the bar actually reads; override for text computed at runtime       |
 
-Subclass for looks; `this.text` is the current text, already translated:
+Subclass for looks; `this.text` is the current text, already translated, and `this.glyphCtx()`
+names the keys of the device the control hints name (a `%confirm%` in it re-dresses itself when
+the player picks up a pad):
 
 ```ts
-import { DguHelpHintBar, register, html } from 'domgameui';
+import { DguHelpHintBar, register, html, renderKeyText } from 'domgameui';
 
 export class HelpHints extends DguHelpHintBar {
 	static readonly tag = 'app-helphints';
@@ -328,7 +334,7 @@ export class HelpHints extends DguHelpHintBar {
 	hideWhenEmpty = true; // hide the element entirely rather than leave a gap
 
 	render() {
-		return html`<p class="…">${this.text}</p>`;
+		return html`<p class="…">${renderKeyText(this.text, this.glyphCtx())}</p>`;
 	}
 }
 register(HelpHints);

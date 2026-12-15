@@ -49,6 +49,10 @@ const empty = (): Input => ({ ui_tap: [], ui_pressing: [], ui_repeat: [] });
 const stick = (y: number): InputGroup =>
 	({ ui: { ...empty(), ui_scroll: { x: 0, y } }, system: empty(), player: {} }) as unknown as InputGroup;
 
+/** A frame where `button` is tapped on the shared UI channel. */
+const press = (button: string): InputGroup =>
+	({ ui: { ...empty(), ui_tap: [button] }, system: empty(), player: {} }) as unknown as InputGroup;
+
 /** The same, arriving on one player's own channel (the multi-seat path). */
 const playerStick = (player: Record<number, number>): InputGroup =>
 	({
@@ -185,8 +189,8 @@ describe('right-stick scrolling', () => {
 		expect(geom.at()).toBe(300);
 	});
 
-	// …and the way back is the obvious one: move the selection, and the view goes to it.
-	it('gives the view back to the cursor the moment the cursor really moves', async () => {
+	// …and the way back is the obvious one: press, and the view goes to the selection.
+	it('gives the view back to the cursor on the next press', async () => {
 		const { el, btns, geom } = await oneScroll();
 		stubBoxes(el, btns, geom.at);
 
@@ -196,8 +200,9 @@ describe('right-stick scrolling', () => {
 		for (let i = 0; i < 3; i++) uim.frameUpdate(stick(1));
 		expect(geom.at()).toBe(60); // read past it with the stick
 
-		el.setCursor(btns[0] as never, false); // one press of up: a real cursor move
-		expect(geom.at()).toBe(0); // …and the view follows it again
+		uim.frameUpdate(press('up')); // the selection moves to the second row…
+		expect(uim.activeComponent).toBe(btns[1] as never);
+		expect(geom.at()).toBe(40); // …and the view follows it again
 	});
 
 	it('never moves the selection', async () => {

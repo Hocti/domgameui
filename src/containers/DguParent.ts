@@ -12,7 +12,7 @@ import {
 import { DguElement } from '../core/DguElement';
 import { releaseActive, seatSelectionIfEmpty } from '../core/activeComponent';
 import { currentParticipant, withParticipant, type ParticipantId } from '../core/participants';
-import { getUIChildren } from '../util/parent';
+import { getUIChildren, revealCursorAround } from '../util/parent';
 
 type CursorSlot = { child: UIChild | undefined; index: number };
 
@@ -121,6 +121,7 @@ export abstract class DguParent extends DguElement implements UIParent {
 		} else {
 			this.cursorIndex = -1;
 		}
+		revealCursorAround(this);
 	}
 
 	setCursorById(id: number, autoActive: boolean = true): void {

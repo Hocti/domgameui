@@ -5,13 +5,17 @@
 //
 // The text comes from the control: `help` (or `lockhelp` while locked) on any DguControl, read
 // through `getHelp()`. It is stored untranslated and run through the shared hint translator at
-// render time, so a language switch is one re-render. A subclass may render it in a font stack
-// that includes a controller/keyboard webfont, so help text can carry a glyph inline.
+// render time, so a language switch is one re-render. A `%token%` in it is drawn as the key of
+// the device the control hints name (`hintGlyphCtx()`), and re-dressed when the player picks up
+// another device.
 import { html, type TemplateResult } from 'lit-html';
 import { DguElement } from '../core/DguElement';
 import { UIMaster } from '../core/UIMaster';
 import type { UISelectable } from '../interface/UIInterface';
 import { hintText } from './hints';
+import { hintGlyphCtx, watchHintDevice } from './hintDevice';
+import { onHintsChanged } from './hintSource';
+import { renderKeyText, type GlyphCtx } from './keyGlyph';
 
 /** Read the help text off a selected control (interface-optional, so anything may supply it). */
 function helpOf(com?: UISelectable): string {
@@ -22,8 +26,8 @@ function helpOf(com?: UISelectable): string {
 /**
  * Base for a help-hint bar. Mount it in the foreground layer (`uim.showFG(...)`); it listens
  * to the UIMaster's `activeComponent` event and re-reads the selection's help text on every
- * cursor move. Subclass for looks — override `render()`, keeping `this.text` (already
- * translated) as the content.
+ * cursor move. Subclass for looks — override `render()`, printing `this.text` (already
+ * translated) through `renderKeyText(this.text, this.glyphCtx())`.
  */
 export abstract class DguHelpHintBar extends DguElement {
 	/** Shown when nothing is selected, or the selection says nothing. Untranslated. */
@@ -39,15 +43,26 @@ export abstract class DguHelpHintBar extends DguElement {
 		return this.raw ? hintText(this.raw) : '';
 	}
 
+	/** The device whose keys a `%token%` names: the one the control hints name. */
+	protected glyphCtx(): GlyphCtx {
+		return hintGlyphCtx();
+	}
+
+	private stopHints?: () => void;
+
 	connectedCallback(): void {
 		super.connectedCallback();
 		if (UIMaster.hasInstance) UIMaster.instance.addEventListener('activeComponent', this.onActiveComponent);
+		watchHintDevice();
+		this.stopHints = onHintsChanged(() => this.requestUpdate());
 		this.refresh();
 	}
 
 	disconnectedCallback(): void {
 		super.disconnectedCallback();
 		if (UIMaster.hasInstance) UIMaster.instance.removeEventListener('activeComponent', this.onActiveComponent);
+		this.stopHints?.();
+		this.stopHints = undefined;
 	}
 
 	private onActiveComponent = (): void => {
@@ -70,6 +85,6 @@ export abstract class DguHelpHintBar extends DguElement {
 	}
 
 	render(): TemplateResult | null {
-		return html`<div class="dgu-help-hint">${this.text}</div>`;
+		return html`<div class="dgu-help-hint">${renderKeyText(this.text, this.glyphCtx())}</div>`;
 	}
 }

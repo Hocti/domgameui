@@ -98,7 +98,7 @@ export * from './interface/UIInterface';
 export { clamp, delay, nextTick, deepEqual, getRect, removeElementWithIndex } from './util/misc';
 export { reactive } from './util/reactive';
 export { anyPress, anyPlayerPress } from './util/input';
-export { getParent, getRoot, getUIChildren, setParentsCursorToMe } from './util/parent';
+export { getParent, getRoot, getUIChildren, setParentsCursorToMe, revealCursorAround } from './util/parent';
 // Rule 13 by machine: which controls a pad can never reach (see util/reachability.ts, docs/guide.md).
 export { auditReachability, describeElement, formatReachability } from './util/reachability';
 export type {

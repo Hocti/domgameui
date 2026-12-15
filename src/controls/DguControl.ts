@@ -2,6 +2,7 @@ import type { Input } from 'controlwrap';
 import { DguElement } from '../core/DguElement';
 import { hasActiveComponentHost, requestActive } from '../core/activeComponent';
 import { currentParticipant, type ParticipantId } from '../core/participants';
+import { pointerMoved } from '../core/pointer';
 import { getParent, getRoot, setParentsCursorToMe } from '../util/parent';
 import type { UIParent, UIParentRoot, UISelectable } from '../interface/UIInterface';
 
@@ -47,7 +48,9 @@ export abstract class DguControl extends DguElement implements UISelectable {
 		const maybeActivate = () => {
 			if (!this._lock && !this._unselectable) this.active = true;
 		};
-		this.addEventListener('mouseover', maybeActivate);
+		this.addEventListener('mouseover', (e) => {
+			if (pointerMoved(e)) maybeActivate();
+		});
 		this.addEventListener('touchstart', maybeActivate, { passive: true });
 	}
 

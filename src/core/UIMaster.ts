@@ -15,6 +15,9 @@ import { removeElementWithIndex } from '../util/misc';
 import { isDebug, debugLog } from './debug';
 import { setActiveComponentHost, type ActiveComponentHost } from './activeComponent';
 import { ensureBaseStyles } from './baseStyles';
+import { countPress } from './presses';
+import { recordPointer } from './pointer';
+import { revealCursorAround } from '../util/parent';
 import {
 	ParticipantRegistry,
 	PRIMARY,
@@ -91,8 +94,8 @@ export class UIMaster extends EventTarget implements ActiveComponentHost {
 
 		ControlWrap.getInstance().addListener('changeLastInputIndex', this.changeInputType);
 
-		this.rootElement.addEventListener('mousedown', this.mouseChange.bind(this));
-		this.rootElement.addEventListener('mousemove', this.mouseChange.bind(this));
+		this.rootElement.addEventListener('mousedown', this.mouseChange.bind(this), true);
+		this.rootElement.addEventListener('mousemove', this.mouseChange.bind(this), true);
 		this.rootElement.addEventListener('contextmenu', this.onContextMenu.bind(this));
 
 		// this control participates in the DguElement ↔ UIMaster bridge
@@ -373,6 +376,7 @@ export class UIMaster extends EventTarget implements ActiveComponentHost {
 	 * hint walks exactly the chain a real key/button press walks. True = something consumed it.
 	 */
 	private routeUIInput(ui: Input): boolean {
+		if (UIMaster.isPress(ui)) countPress();
 		// A selection that has left the DOM is as dead as no selection at all: it has no parent
 		// left to bubble an unhandled press to, so every button would fall into the void. Drop
 		// it, and let the no-selection path below re-seat the cursor on the next press.
@@ -405,8 +409,15 @@ export class UIMaster extends EventTarget implements ActiveComponentHost {
 		return child.isConnected && child.getRoot() === this.activeUI;
 	}
 
+	private static isPress(ui: Input): boolean {
+		return ui.ui_tap.length > 0 || ui.ui_repeat.length > 0;
+	}
+
 	/** Feed `ui` to `from`, then to each parent up the chain until one captures it. */
 	private bubbleInput(from: UIChild, ui: Input): boolean {
+		// Before the press acts: at the end of a list it moves nothing, and a player who had
+		// scrolled away would press and see no answer at all.
+		if (UIMaster.isPress(ui)) revealCursorAround(from as unknown as HTMLElement);
 		let target: UIChild = from;
 		let captured = target.captureInput(ui);
 		while (!captured) {
@@ -534,7 +545,8 @@ export class UIMaster extends EventTarget implements ActiveComponentHost {
 
 	public hideMouseWhenKeyPress: boolean = true;
 
-	private mouseChange(_e: MouseEvent): void {
+	private mouseChange(e: MouseEvent): void {
+		recordPointer(e);
 		if (this.hideMouseWhenKeyPress) {
 			this.rootElement.classList.remove('hideMouse');
 		}
@@ -1030,6 +1042,7 @@ export class UIMaster extends EventTarget implements ActiveComponentHost {
 	 * instead of `_activeComponent`/`activeChild`. Reuses `bubbleInput`/`ownsChild` as-is: neither
 	 * touches single-participant state, both are pure functions of what's passed in. */
 	private routeUIInputFor(pid: ParticipantId, ui: Input): boolean {
+		if (UIMaster.isPress(ui)) countPress();
 		const c = this.cursorSlot(pid);
 		if (c.component && !c.component.isConnected) {
 			this.setActiveComponentFor(pid, undefined);

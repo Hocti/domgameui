@@ -149,16 +149,24 @@ for screens/panels; `DguContainer` adds the UIChild methods to become a containe
    chain, so a credits roll is still readable on a pad. Speed is `UIMaster.analogScrollSpeed`
    px/frame at full deflection.
 
-   **Scrolling outranks cursor-follow** (`DguScrollContainer.readerScrolled`). The two are rival
+   **Cursor-follow follows the selected element, however deep.** A `dgu-list` (or a row, a grid)
+   inside a `dgu-scroll` is fine: every `DguParent.setCursor` calls `revealCursorAround`, which
+   asks each enclosing `UICursorRevealer` to bring the cursor's *leaf* into view. Both halves are
+   needed: a move inside a nested list does not call `setCursor` on the scroll around it, and the
+   scroll's own cursor child is the whole list, whose box says nothing about the selected row.
+
+   **The reader outranks cursor-follow** (`DguScrollContainer.readerScrolled`). The two are rival
    answers to "where should the view be", and cursor-follow speaks constantly: `setCursor` is
-   called on *every* re-render (`DguParent.updated` → `autoFindCursor` → `setCursor(cursorChild)`)
-   with the same cursor, i.e. saying nothing has changed while yanking the view back to the
-   selected row. Once the reader has scrolled, that is ignored until the cursor **really** moves —
-   a `setCursor` with a *different* child. The selection is left where it was, off-screen and all;
-   one press of up or down re-takes the view and brings the new selection into view, which is both
-   the obvious gesture and the one that says where the player wants to be. A container that
-   scrolls by some other means (a wheel handler, a drag) claims the same priority by setting that
-   protected field.
+   called on *every* re-render (`DguParent.updated` → `autoFindCursor` → `setCursor(cursorChild)`).
+   The view belongs to the reader from the moment they scroll it themselves — right stick, wheel,
+   touch, scrollbar, or moving the mouse over the list — until the next **press** (pad, key, or
+   hint click; `core/presses.ts`). A pointer selecting a row does not scroll either, or a touch
+   that starts on a half-visible row would jerk the list under the finger. A container that
+   scrolls by some other means claims the same priority by setting that protected field.
+
+   Every press first reveals the cursor, even one that moves nothing (`UIMaster.bubbleInput`).
+   Because following the cursor slides rows under a resting mouse, and browsers fire `mouseover`
+   for that, a hover selects only when the mouse itself moved (`core/pointer.ts`).
 
    An app that scrolls something of its own can join in by implementing `canAnalogScroll()` /
    `analogScroll(dx, dy)` — `isUIScrollable` is duck-typed, like `isPartitioned`.

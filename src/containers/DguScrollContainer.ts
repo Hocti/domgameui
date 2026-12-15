@@ -2,14 +2,20 @@ import { html, type TemplateResult } from 'lit-html';
 import { Input, UDLRpressing } from 'controlwrap';
 import { DguContainer } from './DguContainer';
 import { clamp } from '../util/misc';
-import type { UIChild, UIScrollable } from '../interface/UIInterface';
+import { isUIParent, type UIChild, type UIParent, type UIScrollable } from '../interface/UIInterface';
+import { pressCount } from '../core/presses';
 import type { HintEntry } from '../hud/hintSource';
 import { notifyHintsChanged } from '../hud/hintSource';
 
 /**
- * Scrollable list: keeps the cursor child in view, or free-scrolls with analog when
- * `scrollFloat` is on. Render must contain a `.dgu-scroll-wrapper` element (the default
- * render provides one); it is the scroll viewport.
+ * Scrollable list: keeps the cursor in view, or free-scrolls with analog when `scrollFloat` is
+ * on. Render must contain a `.dgu-scroll-wrapper` element (the default render provides one); it
+ * is the scroll viewport.
+ *
+ * "The cursor" is the selected element itself, however deep it sits: a list, a row of buttons
+ * or a grid inside this container is followed down to the control the cursor is on, and a cursor
+ * move in any of them scrolls this viewport (see `revealCursorAround`). Wrapping the rows in a
+ * `dgu-list` is therefore fine, and changes nothing about scrolling.
  *
  * It is also the thing **`ui_scroll`** (a pad's right stick) scrolls: UIMaster finds the
  * innermost scroll container the cursor is standing in and drives it every frame — see
@@ -35,25 +41,40 @@ export abstract class DguScrollContainer extends DguContainer implements UIScrol
 	//right-stick scrolling====================================================
 
 	/**
-	 * True once the reader has scrolled the view away from the cursor themselves, and until the
-	 * cursor really moves again. While it is set, {@link keepInView} does nothing.
+	 * True while the view belongs to the reader rather than the cursor: from the moment they
+	 * scroll it themselves — right stick, wheel, touch, the scrollbar, or simply moving the mouse
+	 * over the list — until the next press. While it is set, {@link revealCursor} does nothing.
 	 *
 	 * Cursor-follow and free scrolling are two answers to "where should the view be", and they
-	 * fight: `setCursor` re-asserts the cursor's row, and it is called on **every re-render** (see
-	 * `DguParent.updated` → `autoFindCursor` → `setCursor(this.cursorChild)`) — with the same
-	 * cursor, so nothing about the selection has actually changed. Read to the bottom of a long
-	 * panel with the stick, let anything at all re-render, and the view snapped back up to a row
-	 * you had scrolled past on purpose.
+	 * fight: the cursor is re-asserted on **every re-render** (`DguParent.updated` →
+	 * `autoFindCursor` → `setCursor`), and a re-render is cheap to trigger — reaching the end of
+	 * the list alone re-renders a container that draws a "more below" cue. Without this, a reader
+	 * who swiped to the bottom on a phone was thrown back to the selected row, at the top.
 	 *
-	 * Scrolling wins, because it is the thing the player is doing *right now*. The selection is
-	 * left exactly where it was, off-screen and all — the way back is to move it: one press of up
-	 * or down re-takes the view (a real cursor change clears this) and brings the new selection
-	 * into view, which is both the obvious gesture and the one that says where you want to be.
+	 * A pointer selecting a row is the reader too: a touch that starts on a half-visible row
+	 * selects it, and scrolling it fully into view would jerk the list under the finger.
 	 *
-	 * `protected` so a container that scrolls by some other means — a wheel handler, a drag —
-	 * can claim the same priority by setting it.
+	 * A press takes the view back (`pressCount`), whatever it was: it is a pad, a key or a hint
+	 * click, and each of those says "I am working with the cursor now". Kept as the press count
+	 * at the time the reader took over rather than a flag, so no press path has to remember to
+	 * clear it.
+	 *
+	 * `protected` so a container that scrolls by some other means — a drag handler, say — can
+	 * claim the same priority by setting it.
 	 */
-	protected readerScrolled: boolean = false;
+	protected get readerScrolled(): boolean {
+		return this.readerAt === pressCount();
+	}
+	protected set readerScrolled(value: boolean) {
+		this.readerAt = value ? pressCount() : -1;
+	}
+	private readerAt = -1;
+
+	private onReaderGesture = (): void => {
+		if (this.canAnalogScroll()) this.readerScrolled = true;
+	};
+
+	private static readonly READER_GESTURES = ['wheel', 'touchstart', 'pointerdown', 'pointermove'] as const;
 
 	/** How far this wrapper can scroll on each axis, in layout px. Zero = the content fits. */
 	private scrollRange(): { x: number; y: number } {
@@ -113,6 +134,16 @@ export abstract class DguScrollContainer extends DguContainer implements UIScrol
 	connectedCallback(): void {
 		super.connectedCallback();
 		if (this.hasAttribute('float')) this.useFloat = true;
+		// Capture phase: a control selects itself on its own touchstart / mouseover, and the
+		// reader has to have taken the view before that selection asks for it.
+		for (const type of DguScrollContainer.READER_GESTURES)
+			this.addEventListener(type, this.onReaderGesture, { capture: true, passive: true });
+	}
+
+	disconnectedCallback(): void {
+		for (const type of DguScrollContainer.READER_GESTURES)
+			this.removeEventListener(type, this.onReaderGesture, { capture: true });
+		super.disconnectedCallback();
 	}
 
 	/** Whether the content fit, last time anyone asked — see {@link updated}. */
@@ -130,15 +161,27 @@ export abstract class DguScrollContainer extends DguContainer implements UIScrol
 	}
 
 	setCursor(com?: UIChild, autoActive: boolean = true): void {
-		// A *different* child is the selection genuinely moving — the one thing that outranks a
-		// reader who has scrolled away. Re-asserting the same child is not: that is what every
-		// re-render does, and treating it as a move is what dragged the view back up.
-		if (com !== this.cursorChild) this.readerScrolled = false;
 		super.setCursor(com, autoActive);
+		this.revealCursor();
+	}
+
+	/** The element the cursor is on: this container's cursor child, followed down nested containers. */
+	private cursorLeaf(): HTMLElement | undefined {
+		let node = this.cursorChild;
+		while (node && isUIParent(node)) {
+			const inner: UIChild | undefined = (node as unknown as UIParent).cursorChild;
+			if (!inner) break;
+			node = inner;
+		}
+		return node as unknown as HTMLElement | undefined;
+	}
+
+	/** Scroll the selected element into view, unless the reader holds the view ({@link readerScrolled}). */
+	revealCursor(): void {
 		const wrapper = this.wrapper;
-		if (!this.scrollable || this.useFloat || !this.cursorChild || !wrapper) return;
-		if (this.readerScrolled) return;
-		this.keepInView(this.cursorChild as unknown as HTMLElement, wrapper);
+		const leaf = this.cursorLeaf();
+		if (!this.scrollable || this.useFloat || !leaf || !wrapper || this.readerScrolled) return;
+		this.keepInView(leaf, wrapper);
 	}
 
 	/**

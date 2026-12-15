@@ -111,6 +111,19 @@ export function isUIScrollable(element: any): element is UIScrollable {
 	return typeof element?.analogScroll === 'function' && typeof element?.canAnalogScroll === 'function';
 }
 
+/**
+ * A container that keeps the cursor visible. Every cursor move inside it — however deeply
+ * nested the container that moved it — calls {@link revealCursor}, so a scroll viewport around
+ * a list (around a list…) follows the selected element and not the list.
+ */
+export interface UICursorRevealer {
+	revealCursor(): void;
+}
+
+export function isUICursorRevealer(element: any): element is UICursorRevealer {
+	return typeof element?.revealCursor === 'function';
+}
+
 export function isUIChild(element: any): boolean {
 	return element && element.getParent && typeof element.getParent === 'function';
 }
