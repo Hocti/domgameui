@@ -1,4 +1,4 @@
-// UIMaster's per-seat path (§14-21 of docs/multiplayer-ui-plan.html), added alongside the
+// UIMaster's per-seat path, added alongside the
 // original single-`_activeComponent` implementation rather than replacing it — see the branches
 // on `participants.size` in frameUpdate/setActiveUI/setActiveComponent/removeIfActive. Every test
 // in this repo that predates this feature never registers a participant, so `participants.size`

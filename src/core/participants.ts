@@ -1,5 +1,5 @@
 /**
- * Multi-cursor identity (§14 of docs/multiplayer-ui-plan.html). Everything single-participant
+ * Multi-cursor identity. Everything single-participant
  * keeps working unmodified because the ambient id defaults to, and nothing here ever changes it
  * away from, {@link PRIMARY} unless a caller explicitly opts in via {@link withParticipant}.
  */
