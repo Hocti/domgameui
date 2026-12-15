@@ -7,6 +7,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { html } from 'lit-html';
 import type { Input, InputGroup } from 'controlwrap';
 import { DguScreen } from '../src/containers/DguScreen';
+import { DguPanel } from '../src/containers/DguPanel';
 import { DguButton } from '../src/controls/DguButton';
 import { UIMaster } from '../src/core/UIMaster';
 import { register } from '../src/core/registry';
@@ -169,5 +170,79 @@ describe('UIMaster.runGameWhenWindowInactive', () => {
 		focused = false;
 		uim.frameUpdate(group('confirm'));
 		expect(game.frames).toBe(1);
+	});
+});
+
+describe('a panel over a running match', () => {
+	class Match extends DguScreen {
+		static readonly tag = 'over-match';
+		seen: InputGroup[] = [];
+		running = true;
+		wantsGameInput(): boolean {
+			return this.running;
+		}
+		captureAllInput(ips: InputGroup): boolean {
+			this.seen.push(ips);
+			return true;
+		}
+	}
+	class Over extends DguPanel {
+		static readonly tag = 'over-panel';
+		static readonly overGame = true;
+	}
+	class Modal extends DguPanel {
+		static readonly tag = 'over-modal';
+	}
+	for (const c of [Match, Over, Modal]) register(c as never);
+
+	let uim: UIMaster;
+	let match: Match;
+	const open = async (tag: string) => {
+		const panel = document.createElement(tag);
+		await uim.showPanel(panel as never);
+		await tick();
+		return panel as unknown as DguPanel;
+	};
+
+	beforeEach(async () => {
+		UIMaster._resetForTest();
+		document.body.innerHTML = '';
+		const div = document.createElement('div');
+		document.body.appendChild(div);
+		uim = UIMaster.create(div as HTMLDivElement);
+		match = document.createElement(Match.tag) as Match;
+		await uim.showMain(match as never);
+		await tick();
+	});
+
+	it('keeps it running with nobody at the controls, and the presses go to the panel', async () => {
+		await open(Over.tag);
+		expect(uim.wantGameInput()).toBe(false);
+		uim.frameUpdate(group('confirm'));
+		expect(match.seen).toHaveLength(1);
+		expect(match.seen[0]!.ui.ui_tap).toEqual([]);
+		expect(match.seen[0]!.player).toEqual({});
+	});
+
+	it('keeps it running under a confirm opened from that panel, and in an inactive window', async () => {
+		await open(Over.tag);
+		await open(Modal.tag);
+		uim.frameUpdate(group('confirm'));
+		const realHasFocus = document.hasFocus;
+		document.hasFocus = () => false;
+		uim.frameUpdate(group('confirm'));
+		document.hasFocus = realHasFocus;
+		expect(match.seen).toHaveLength(2);
+	});
+
+	it('leaves a match alone that is paused, or behind an ordinary panel', async () => {
+		match.running = false;
+		const over = await open(Over.tag);
+		uim.frameUpdate(group('confirm'));
+		match.running = true;
+		await over.close();
+		await open(Modal.tag);
+		uim.frameUpdate(group('confirm'));
+		expect(match.seen).toHaveLength(0);
 	});
 });

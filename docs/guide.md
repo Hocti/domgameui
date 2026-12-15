@@ -103,6 +103,8 @@ and their common parent walks that axis.
   「game」由 `wantGameInput()`（即 screen 自己實作嘅 `wantsGameInput()`）答，menu 唔實作就照停
   （`ControlWrap.ignoreGamepadWhenWindowInactive`），兩邊各自獨立，開一邊已經夠。滑鼠唔受影響
   （click 本身就會令 window 攞返 focus）
+- `DguPanel.overGame`（static，default `false`）：此面板打開時，背後的比賽照樣運行，只是沒有人操作。
+  連線比賽不能為一位玩家停下，所以房間面板一類要設為 `true`；由它打開的確認框亦算在內
 - panel stack：`showPanel` / `closedPanel` / `closeLastPanel` / `closeAllPanel`
 - breadcrumb：`next(screen)` push 現 UI + suspend；`back()` exit 現 UI + resume 上一個
 - `setActiveComponent` / `removeIfActive`：管住邊個 component active；component destroy 時清走

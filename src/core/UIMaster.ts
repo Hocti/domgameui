@@ -36,6 +36,17 @@ const LAYER_NAMES = ['bg', 'game', 'main', 'panel', 'fg'] as const;
  * the single-participant path — see the `participants` field on `UIMaster`. */
 type ParticipantCursor = { component?: UISelectable; child?: UIChild; hadActive: boolean };
 
+function isGameRunning(ui: unknown): boolean {
+	const game = ui as { wantsGameInput?: () => boolean } | undefined;
+	return typeof game?.wantsGameInput === 'function' && game.wantsGameInput();
+}
+
+/** A frame's input with no controller in it. */
+function nobody(): InputGroup {
+	const idle = { ui_tap: [], ui_pressing: [], ui_repeat: [] };
+	return { ui: idle, system: idle, player: {} };
+}
+
 /** @internal A copy of one participant's {@link ParticipantCursor}, for `_saveCursor`/`_restoreCursor`. */
 export type CursorState = { component?: UISelectable; child?: UIChild; hadActive: boolean };
 
@@ -313,10 +324,13 @@ export class UIMaster extends EventTarget implements ActiveComponentHost {
 			// does not is a menu, which correctly stops when nobody is looking. Cursor routing and
 			// `captureInput` are both skipped — those are the UI, and the UI is what is being
 			// ignored.
-			if (!this.runGameWhenWindowInactive || !this.wantGameInput()) return;
-			if (this.activeUI && !this.activeUI.inAnimation()) this.activeUI.captureAllInput(inputs);
+			if (!this.runGameWhenWindowInactive) return;
+			if (this.wantGameInput()) {
+				if (this.activeUI && !this.activeUI.inAnimation()) this.activeUI.captureAllInput(inputs);
+			} else this.runGameBehind();
 			return;
 		}
+		this.runGameBehind();
 		// Freeze all input while the active screen/panel plays its open/close transition
 		// (enterAni / exitAni / suspend / resume set `_inAnimation`). This short window is the
 		// point of the transition: it stops a rapid double-press from "leaking" — e.g. the
@@ -949,9 +963,19 @@ export class UIMaster extends EventTarget implements ActiveComponentHost {
 	 * opts in by implementing `wantsGameInput(): boolean` (e.g. GameScreen returns !paused).
 	 */
 	public wantGameInput(): boolean {
-		if (this.activePanels.length > 0) return false;
-		const ui = this.activeUI as unknown as { wantsGameInput?: () => boolean } | undefined;
-		return typeof ui?.wantsGameInput === 'function' ? ui.wantsGameInput() : false;
+		return this.activePanels.length === 0 && isGameRunning(this.activeUI);
+	}
+
+	public get hasPanel(): boolean {
+		return this.activePanels.length > 0;
+	}
+
+	/** Drive the match under a panel that says it does not stop it — `DguPanel.overGame`. */
+	private runGameBehind(): void {
+		const panel = this.activePanels[0];
+		const game = this.activeMain;
+		if (!panel || !(panel.constructor as { overGame?: boolean }).overGame) return;
+		if (game && isGameRunning(game) && !game.inAnimation()) game.captureAllInput(nobody());
 	}
 
 	private setActiveChild(): void {

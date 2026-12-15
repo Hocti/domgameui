@@ -18,7 +18,7 @@
 //   3. *Can this device do it at all?* — a keyboard has no right stick, and nothing on it is
 //      bound to `prevTab`. An unanswerable action yields `undefined` and the caller drops the
 //      hint, because a legend naming a key that does nothing is worse than no legend.
-import { ControlWrap, ControllerId, KEYBOARD_HARDCODE_UI_BUTTON, UIInputMode } from 'controlwrap';
+import { ControlWrap, ControllerId, KEYBOARD_HARDCODE_UI_BUTTON, KEYBOARD_HARDCODE_UI_BUTTON_STRUCT, UIInputMode } from 'controlwrap';
 import { isDirectionCombo, type DirectionCombo } from 'gamepad_fonts';
 import type { GlyphCtx } from './keyGlyph';
 import { glyphCtxForPlayer } from './keyGlyphPlayer';
@@ -106,7 +106,8 @@ export function hintsSuppressed(): boolean {
  * help text names. Whichever layer the player is being taught wins the overlap; the other fills
  * the gaps — but only while it is *live*, which is controlwrap's rule, not ours
  * (`preserveNavKeys || singleUserUI`, see KeyboardMaster). With one keyboard seat per person in
- * a lobby, Enter belongs to nobody and must not be advertised to anybody.
+ * a lobby, Enter belongs to nobody and must not be advertised to anybody. Escape and `info` are
+ * live in every mode.
  */
 export function hintGlyphCtx(index: number = hintPlayerIndex()): GlyphCtx {
 	const base = glyphCtxForPlayer(index);
@@ -118,7 +119,8 @@ export function hintGlyphCtx(index: number = hintPlayerIndex()): GlyphCtx {
 	if (!base.mapping) return { ...base, keyboard: true, mapping: KEYBOARD_HARDCODE_UI_BUTTON };
 
 	const cw = ControlWrap.getInstance();
-	if (!(cw.preserveNavKeys || cw.uiInputMode === UIInputMode.single)) return base;
+	if (!(cw.preserveNavKeys || cw.uiInputMode === UIInputMode.single))
+		return { ...base, mapping: { ...base.mapping, ...KEYBOARD_HARDCODE_UI_BUTTON_STRUCT } };
 	const mapping = cw.preserveNavKeys
 		? { ...base.mapping, ...KEYBOARD_HARDCODE_UI_BUTTON }
 		: { ...KEYBOARD_HARDCODE_UI_BUTTON, ...base.mapping };
