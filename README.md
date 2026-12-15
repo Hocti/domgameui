@@ -1,7 +1,7 @@
 # domgameui
 
 Build game UIs from **standard light-DOM custom elements**, navigable by **gamepad or keyboard**
-(via [controlwrap](https://github.com/Hocti/domgameui-controlwrap)). No shadow DOM, no virtual DOM — rendering
+(via [controlwrap](https://github.com/Hocti/controlwrap)). No shadow DOM, no virtual DOM — rendering
 uses standalone [lit-html](https://lit.dev/docs/libraries/standalone-templates/) so DOM nodes are
 preserved across renders and CSS/JS animations that touch `style` directly are never interrupted.
 

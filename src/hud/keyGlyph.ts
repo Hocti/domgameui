@@ -21,12 +21,14 @@ import {
 	glyphChar,
 	installPadFonts,
 	isDirectionCombo,
+	isDpadButton,
 	kbGlyphChar,
 	numpadDirection,
 	stickPressGlyphChar,
 	type CommonSlot,
 	type Direction8,
 	type DirectionSource,
+	type DpadButton,
 	type FontId,
 	type PadSlot,
 } from 'gamepad_fonts';
@@ -53,7 +55,7 @@ export type GlyphPiece = KeyGlyph | { text: string };
 //vocabulary==================================================================
 
 /** Pad-button spellings people actually write, → the neutral slot name. */
-const PAD_ALIAS: Record<string, PadSlot> = {
+const PAD_ALIAS: Record<string, PadSlot | DpadButton> = {
 	a: 'a',
 	b: 'b',
 	x: 'x',
@@ -157,17 +159,13 @@ function toDirection(word: string): Direction8 | null | undefined {
 const FALLBACK_FONT: FontId = 'xbox-one';
 
 /**
- * The four d-pad slots come from the common sheet instead of the vendor one — that artwork
- * draws a d-pad with one arm lit, where the vendor sheet has only a bare arrow on a chip.
- * (`gamepad_standardizer`'s `getButtonGlyphs` makes the same swap, so a pad drawn from either
- * side of the library looks the same.) It also means `%up%`, `%dpup%` and a mapping that
- * resolved to `dpup` all render identically, which they did not before.
+ * The four d-pad buttons come from the common sheet: that artwork draws a d-pad with one arm lit,
+ * and `%up%`, `%dpup%` and a mapping that resolved to `dpup` all render identically.
+ * (`gamepad_standardizer`'s `getButtonGlyphs` makes the same choice, so a pad drawn from either
+ * side of the library looks the same.)
  */
-const DPAD_SLOT: Partial<Record<PadSlot, Direction8>> = { up: 'up', down: 'down', left: 'left', right: 'right' };
-
-function padPiece(slot: PadSlot, ctx: GlyphCtx): KeyGlyph {
-	const direction = DPAD_SLOT[slot];
-	if (direction) return { char: directionGlyphChar('dpad', direction), family: COMMON_FONT_FAMILY };
+function padPiece(slot: PadSlot | DpadButton, ctx: GlyphCtx): KeyGlyph {
+	if (isDpadButton(slot)) return { char: directionGlyphChar('dpad', slot), family: COMMON_FONT_FAMILY };
 	return { char: glyphChar(slot), family: fontFamily(ctx.font ?? FALLBACK_FONT) };
 }
 
