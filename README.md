@@ -1,5 +1,7 @@
 # domgameui
 
+[![npm version](https://img.shields.io/npm/v/domgameui.svg?logo=npm)](https://www.npmjs.com/package/domgameui)
+
 Build game UIs from **standard light-DOM custom elements**, navigable by **gamepad or keyboard**
 (via [controlwrap](https://github.com/Hocti/controlwrap)). No shadow DOM, no virtual DOM — rendering
 uses standalone [lit-html](https://lit.dev/docs/libraries/standalone-templates/) so DOM nodes are
