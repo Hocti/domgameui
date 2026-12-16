@@ -21,12 +21,14 @@ export default defineConfig(({ command, mode }) => {
 	}
 
 	if (command === 'build') {
+		// Two passes (package.json `build`): the ES module, then `--mode iife` for the script-tag file.
+		const iife = mode === 'iife';
 		return {
 			build: {
 				lib: {
 					entry: 'src/index.ts',
 					name: 'DomGameUI',
-					formats: ['es', 'iife'],
+					formats: [iife ? 'iife' : 'es'],
 					fileName: (format) => (format === 'es' ? repo.module : repo.unpkg).replace(/^\.\/dist\//, ''),
 				},
 				rollupOptions: {
@@ -38,7 +40,12 @@ export default defineConfig(({ command, mode }) => {
 					// two copies were built against different glyph tables, the app rendered
 					// codepoints from one version against the font faces of the other, i.e. blank
 					// boxes. Externalised, there is exactly one copy and no version to skew.
-					external: ['controlwrap', 'gamepad_fonts', 'lit-html'],
+					// The ES module leaves every `lit-html/…` import to the consumer. Inlined, those
+					// files are lit's production build, whose private names are mangled; a consumer's
+					// vite dev server resolves `lit-html` itself to the development build, where they
+					// are not, and the first directive to render throws. The script-tag file has no
+					// such choice to get wrong and no global to find the sub-modules in, so it keeps them.
+					external: ['controlwrap', 'gamepad_fonts', iife ? 'lit-html' : /^lit-html(\/|$)/],
 					output: {
 						banner: () => banner,
 						globals: {
@@ -49,7 +56,7 @@ export default defineConfig(({ command, mode }) => {
 					},
 				},
 				sourcemap: true,
-				emptyOutDir: true,
+				emptyOutDir: !iife,
 			},
 		};
 	}

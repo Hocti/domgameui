@@ -16,7 +16,7 @@ rendered with **standalone lit-html** (no shadow DOM, no LitElement, no vdom).
 
 ## Package info
 
-- npm: `domgameui`, version **3.0.0** (breaking rewrite)
+- npm: `domgameui`, version **3.0.1** (breaking rewrite)
 - entry: `dist/domgameui.mjs`; types: `dist/types/index.d.ts` (emitted by `tsc -p tsconfig.build.json`)
 - build: Vite lib mode (js) + tsc (d.ts). `pnpm build` runs both.
 

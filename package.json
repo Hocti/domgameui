@@ -1,6 +1,6 @@
 {
 	"name": "domgameui",
-	"version": "3.0.0",
+	"version": "3.0.1",
 	"description": "creating game user interfaces using standard DOM elements, with gamepads or keyboard",
 	"type": "module",
 	"module": "./dist/domgameui.mjs",
@@ -18,7 +18,7 @@
 	},
 	"scripts": {
 		"dev": "vite",
-		"build": "vite build && tsc -p tsconfig.build.json",
+		"build": "vite build && vite build --mode iife && tsc -p tsconfig.build.json",
 		"preview": "vite preview",
 		"test": "vitest run --passWithNoTests",
 		"typecheck": "tsc --noEmit -p tsconfig.demo.json",
