@@ -18,11 +18,18 @@
 //   3. *Can this device do it at all?* — a keyboard has no right stick, and nothing on it is
 //      bound to `prevTab`. An unanswerable action yields `undefined` and the caller drops the
 //      hint, because a legend naming a key that does nothing is worse than no legend.
-import { ControlWrap, ControllerId, KEYBOARD_HARDCODE_UI_BUTTON, KEYBOARD_HARDCODE_UI_BUTTON_STRUCT, UIInputMode } from 'controlwrap';
+import {
+	ControlWrap,
+	ControllerId,
+	KEYBOARD_HARDCODE_UI_BUTTON,
+	KEYBOARD_HARDCODE_UI_BUTTON_STRUCT,
+	UIInputMode,
+} from 'controlwrap';
 import { isDirectionCombo, type DirectionCombo } from 'gamepad_fonts';
 import type { GlyphCtx } from './keyGlyph';
 import { glyphCtxForPlayer } from './keyGlyphPlayer';
 import { notifyHintsChanged } from './hintSource';
+import { isTouchOnly } from './touchOnly';
 
 /** The four cursor directions, in the order a combined glyph expects to find them. */
 const DIRECTIONS = ['up', 'down', 'left', 'right'] as const;
@@ -91,7 +98,7 @@ export function setHintsSuppressed(value: boolean): void {
 
 /** Whether hints should be hidden entirely right now — see {@link setHintsSuppressed}. */
 export function hintsSuppressed(): boolean {
-	return forcedSuppress || ControllerId.isVirtual(hintPlayerIndex());
+	return forcedSuppress || isTouchOnly() || ControllerId.isVirtual(hintPlayerIndex());
 }
 
 //which keys==================================================================

@@ -17,6 +17,7 @@ import { setActiveComponentHost, type ActiveComponentHost } from './activeCompon
 import { ensureBaseStyles } from './baseStyles';
 import { countPress } from './presses';
 import { recordPointer } from './pointer';
+import { noteControllerInput, watchTouchOnly } from '../hud/touchOnly';
 import { revealCursorAround } from '../util/parent';
 import {
 	ParticipantRegistry,
@@ -104,6 +105,7 @@ export class UIMaster extends EventTarget implements ActiveComponentHost {
 		this.rootElement = root as unknown as UI;
 
 		ControlWrap.getInstance().addListener('changeLastInputIndex', this.changeInputType);
+		watchTouchOnly();
 
 		this.rootElement.addEventListener('mousedown', this.mouseChange.bind(this), true);
 		this.rootElement.addEventListener('mousemove', this.mouseChange.bind(this), true);
@@ -314,6 +316,7 @@ export class UIMaster extends EventTarget implements ActiveComponentHost {
 	public runGameWhenWindowInactive: boolean = true;
 
 	public frameUpdate(inputs: InputGroup): void {
+		noteControllerInput(inputs);
 		if (this.ignoreInputWhenWindowInactive && !isWindowActive()) {
 			// The UI is not driven — but a simulation is not a UI. See the flag above.
 			//
@@ -469,10 +472,7 @@ export class UIMaster extends EventTarget implements ActiveComponentHost {
 	private routeAnalogScroll(ip: Input | undefined, from: UIChild | undefined): void {
 		const scroll = ip?.ui_scroll;
 		if (!scroll || (!scroll.x && !scroll.y)) return;
-		this.findScrollTarget(from)?.analogScroll(
-			scroll.x * this.analogScrollSpeed,
-			scroll.y * this.analogScrollSpeed
-		);
+		this.findScrollTarget(from)?.analogScroll(scroll.x * this.analogScrollSpeed, scroll.y * this.analogScrollSpeed);
 	}
 
 	/**

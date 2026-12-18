@@ -51,6 +51,7 @@ for screens/panels; `DguContainer` adds the UIChild methods to become a containe
 | `src/hud/DguControlHintBar.ts` | control hints: which button does what — collects from the cursor's tree, clickable key tokens (→ `UIMaster.sendUITap`) |
 | `src/hud/hintSource.ts` | the `getHints()` protocol + the collector: nearest wins, `show:false` shadows, `null` silences |
 | `src/hud/hintDevice.ts` | who is driving and which of *their* keys to name (`preserveNavKeys`, virtual-pad suppression) |
+| `src/hud/touchOnly.ts` | touch-only mode, on by default: a player tapping the glass is shown no key glyph (`html[data-dgu-touch] .dgu-keyglyph` is hidden) and no hint bar; a key, mouse or pad press ends it |
 | `src/hud/DguHelpHintBar.ts` | help hints: what the *selected* control does — pure text, follows `activeComponent` |
 | `src/interface/UIInterface.ts` | UI/UIParent/UIChild/UISelectable interfaces + type guards |
 | `src/util/*` | misc / input / parent / size / debugOverlay |

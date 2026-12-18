@@ -87,6 +87,7 @@ export {
 	watchHintDevice,
 } from './hud/hintDevice';
 export type { HintKeyPiece } from './hud/hintDevice';
+export { isTouchOnly, setTouchOnly, watchTouchOnly, TOUCH_ATTRIBUTE } from './hud/touchOnly';
 export { DguHelpHintBar } from './hud/DguHelpHintBar';
 export { DguKeyText } from './hud/DguKeyText';
 export { renderKeyText, parseKeyText, resolveGlyphToken, renderKeyName, resolveKeyName } from './hud/keyGlyph';

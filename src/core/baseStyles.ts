@@ -20,6 +20,8 @@ dgu-root.hideMouse dgu-mouse-close { display: none !important; }
 /* an inline controller glyph (%token% in hint/help text): sized off the text around it and
    dropped onto its baseline, since the glyph box is a full em tall */
 .dgu-keyglyph { font-size: 1.5em; line-height: 1; vertical-align: -0.3em; }
+/* a player using touch alone has no key to press: see hud/touchOnly.ts */
+html[data-dgu-touch] .dgu-keyglyph { display: none !important; }
 `;
 
 let injected = false;
