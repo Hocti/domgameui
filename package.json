@@ -1,6 +1,6 @@
 {
 	"name": "domgameui",
-	"version": "3.0.1",
+	"version": "3.0.2",
 	"description": "creating game user interfaces using standard DOM elements, with gamepads or keyboard",
 	"type": "module",
 	"module": "./dist/domgameui.mjs",

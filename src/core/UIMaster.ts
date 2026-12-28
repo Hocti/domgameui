@@ -161,7 +161,8 @@ export class UIMaster extends EventTarget implements ActiveComponentHost {
 	}
 
 	private onResize(_e?: Event): void {
-		if (this.fixSize) {
+		const viewport = (this.activeMain?.constructor as { viewport?: boolean } | undefined)?.viewport;
+		if (this.fixSize && !viewport) {
 			this.fitDesign();
 			return;
 		}
@@ -171,10 +172,10 @@ export class UIMaster extends EventTarget implements ActiveComponentHost {
 		let newHeight = this._div.clientHeight;
 
 		let newRatio = rawRatio;
-		if (rawRatio < this.minRatio) {
+		if (!viewport && rawRatio < this.minRatio) {
 			newRatio = this.minRatio;
 			newHeight = newWidth / newRatio;
-		} else if (rawRatio > this.maxRatio) {
+		} else if (!viewport && rawRatio > this.maxRatio) {
 			newRatio = this.maxRatio;
 			newWidth = newHeight * newRatio;
 		}
@@ -196,7 +197,7 @@ export class UIMaster extends EventTarget implements ActiveComponentHost {
 	public setSize(w: number = 1280, h: number = 720): void {
 		this.designW = Math.max(this.minWidth, w);
 		this.designH = Math.max(this.minHeight, h);
-		this.fitDesign();
+		this.onResize();
 	}
 
 	/**
@@ -722,6 +723,7 @@ export class UIMaster extends EventTarget implements ActiveComponentHost {
 
 	private async appendMain(ui?: UIParentRoot): Promise<void> {
 		this.activeMain = ui;
+		this.onResize();
 		if (ui) {
 			this.layers['main'].appendChild(ui);
 			this.setActiveUI(ui);

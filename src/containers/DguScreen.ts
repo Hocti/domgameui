@@ -7,5 +7,7 @@ import type { UIParentRoot } from '../interface/UIInterface';
  */
 export abstract class DguScreen extends DguParent implements UIParentRoot {
 	static readonly tag: string = 'dgu-screen';
+	/** Fill the host area, including space normally reserved for letterboxing. */
+	static viewport: boolean = false;
 	static suspendOnExit: boolean = true;
 }
