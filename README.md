@@ -110,6 +110,22 @@ uim.showMain(new MyMainScreen());
 | `DguControlHintBar`  | clickable control legend                                                  | `control-hints`    |
 | `DguHelpHintBar`     | what the selected control does                                            | `help-hints`       |
 
+### Touch and mouse presses
+
+`DguButton`, `DguCheckBox` and `DguKeyListenButton` act on primary pointer down. The
+browser's later click cannot press a second button after a screen change. Keyboard,
+gamepad and programmatic activation still work.
+
+Mouse right-click cancels by default. A touch long press never cancels. To open a menu
+from a browser touch `contextmenu`, set both `.contextByTouch=${true}` and
+`.onContext=${openMenu}` on the element. Only a function can opt in. A short touch
+on that button commits on release.
+
+Use `DguHoldButton` for a hold-only action. For a button with both a short tap and
+a long action, assign `pointerHold(target, signal, consume)`. Start the timer on entry,
+clear it on signal abort, and call `consume()` when the long action wins. Releasing
+early inside the button presses it normally. Sliding off abandons both actions.
+
 ## UIMaster API
 
 | Method                                  | Purpose                                                               |

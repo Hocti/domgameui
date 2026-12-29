@@ -111,3 +111,117 @@ describe('right-click is cancel', () => {
 		expect(screen.cancels).toBe(0);
 	});
 });
+
+const touch = (el: Element, type: string) =>
+	el.dispatchEvent(
+		new PointerEvent(type, { bubbles: true, cancelable: true, pointerType: 'touch', pointerId: 7, isPrimary: true })
+	);
+
+describe('touch gestures', () => {
+	beforeEach(() => UIMaster._resetForTest());
+
+	it('keeps a title press off the button that appears underneath it', async () => {
+		const { screen, btn } = await setup(Plain.tag);
+		const title = document.createElement('p');
+		screen.append(title);
+		let presses = 0;
+		btn.addEventListener('callback', () => presses++);
+		touch(title, 'pointerdown');
+		title.remove();
+		expect(touch(btn, 'contextmenu')).toBe(false);
+		touch(btn, 'pointerup');
+		touch(btn, 'click');
+		expect(presses).toBe(0);
+		expect(screen.cancels).toBe(0);
+		touch(btn, 'pointerdown');
+		expect(presses).toBe(1);
+		touch(btn, 'pointerup');
+		touch(btn, 'click');
+		expect(presses).toBe(1);
+	});
+
+	it('blocks compatibility context menus before raw listeners and never sends cancel', async () => {
+		const { screen, btn } = await setup(Plain.tag);
+		btn.contextByTouch = true;
+		btn.onContext = 'cancel';
+		let raw = 0;
+		btn.addEventListener('contextmenu', () => raw++);
+		const event = new MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2 });
+		Object.defineProperty(event, 'sourceCapabilities', { value: { firesTouchEvents: true } });
+		btn.dispatchEvent(event);
+		expect(event.defaultPrevented).toBe(true);
+		expect(raw).toBe(0);
+		expect(screen.cancels).toBe(0);
+	});
+
+	it('uses the preceding down for a plain contextmenu on a hybrid device', async () => {
+		const { screen, btn } = await setup(Plain.tag);
+		touch(btn, 'pointerdown');
+		rightClick(btn);
+		expect(screen.cancels).toBe(0);
+		touch(btn, 'pointerup');
+		btn.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerType: 'mouse', button: 2 }));
+		rightClick(btn);
+		expect(screen.cancels).toBe(1);
+	});
+
+	it('drops the short tap when the long action wins or the finger leaves', async () => {
+		const { btn } = await setup(Plain.tag);
+		let presses = 0;
+		let cleanups = 0;
+		let finish = () => {};
+		btn.addEventListener('callback', () => presses++);
+		btn.pointerHold = (_, signal, consume) => {
+			signal.addEventListener('abort', () => cleanups++);
+			finish = consume;
+		};
+		touch(btn, 'pointerdown');
+		finish();
+		touch(btn, 'pointerup');
+		touch(btn, 'pointerdown');
+		touch(btn, 'pointerleave');
+		touch(btn, 'pointerup');
+		expect(presses).toBe(0);
+		expect(cleanups).toBe(2);
+		touch(btn, 'pointerdown');
+		touch(btn, 'pointerup');
+		expect(presses).toBe(1);
+		expect(cleanups).toBe(3);
+	});
+
+	it('reserves a touch only for an opted-in menu and consumes its tap', async () => {
+		const { btn, screen } = await setup(Plain.tag);
+		let presses = 0;
+		let menus = 0;
+		btn.addEventListener('callback', () => presses++);
+		btn.onContext = () => menus++;
+		touch(btn, 'contextmenu');
+		expect(menus).toBe(0);
+		btn.contextByTouch = true;
+		touch(btn, 'pointerdown');
+		expect(presses).toBe(0);
+		touch(btn, 'contextmenu');
+		touch(btn, 'pointerup');
+		touch(btn, 'click');
+		expect(menus).toBe(1);
+		expect(presses).toBe(0);
+		expect(screen.cancels).toBe(0);
+		touch(btn, 'pointerdown');
+		touch(btn, 'pointerup');
+		expect(presses).toBe(1);
+	});
+
+	it('presses on mouse down once and still accepts programmatic clicks', async () => {
+		const { btn } = await setup(Plain.tag);
+		let presses = 0;
+		btn.addEventListener('callback', () => presses++);
+		btn.dispatchEvent(new PointerEvent('pointerdown', { pointerType: 'mouse', button: 2 }));
+		expect(presses).toBe(0);
+		btn.dispatchEvent(new PointerEvent('pointerdown', { pointerType: 'mouse', button: 0 }));
+		expect(presses).toBe(1);
+		btn.dispatchEvent(new MouseEvent('click', { detail: 1 }));
+		expect(presses).toBe(1);
+		btn.click();
+		expect(presses).toBe(2);
+	});
+});

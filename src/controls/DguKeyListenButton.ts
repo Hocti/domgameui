@@ -71,8 +71,7 @@ export abstract class DguKeyListenButton extends DguControl {
 	// why the click has to be wired here — inheriting from DguControl brought no click with it,
 	// and the row was the one control in a settings panel a mouse could not operate.
 	protected firstUpdated(): void {
-		const target = this.querySelector('.dgu-hit') ?? this;
-		target.addEventListener('click', () => {
+		this.bindPress(() => {
 			if (this.lock || this.unselectable) return;
 			this.active = true; // a click is also a selection, as it is on every other control
 			this.startListen();

@@ -97,3 +97,17 @@ describe('DguHoldButton', () => {
 		expect(el.progress).toBe(0);
 	});
 });
+
+it('cancels captured touches outside the hit area and ignores other fingers and idle pad frames', async () => {
+	const el = await mount();
+	const send = (type: string, pointerId: number, clientX = 0) =>
+		el.dispatchEvent(new PointerEvent(type, { pointerType: 'touch', pointerId, clientX }));
+	send('pointerdown', 1);
+	el.captureInput(held(false));
+	send('pointerup', 2);
+	expect(el.holding).toBe(true);
+	send('pointermove', 1, -10);
+	expect(el.holding).toBe(false);
+	send('pointerup', 1);
+	expect(el.fired).toBe(0);
+});

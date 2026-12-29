@@ -5,7 +5,7 @@ import type { HintEntry } from '../hud/hintSource';
 
 /**
  * Pressable control. Subclasses override `render()` for looks and `onPress()` for
- * behaviour. A click on `.dgu-hit` (or the element) and a `confirm` input both press.
+ * behaviour. A primary pointer down on `.dgu-hit` (or the element) and a `confirm` input both press.
  */
 export abstract class DguButton extends DguControl {
 	static readonly tag: string = 'dgu-button';
@@ -20,8 +20,7 @@ export abstract class DguButton extends DguControl {
 	}
 
 	protected firstUpdated(): void {
-		const target = this.querySelector('.dgu-hit') ?? this;
-		target.addEventListener('click', () => this.doPress());
+		this.bindPress(() => this.doPress());
 	}
 
 	/** Override for click behaviour; return true = handled. Default fires a `callback` event. */

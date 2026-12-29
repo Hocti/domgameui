@@ -2,7 +2,7 @@ import type { Input } from 'controlwrap';
 import { DguElement } from '../core/DguElement';
 import { hasActiveComponentHost, requestActive } from '../core/activeComponent';
 import { currentParticipant, type ParticipantId } from '../core/participants';
-import { pointerMoved } from '../core/pointer';
+import { fromTouch, pointerMoved } from '../core/pointer';
 import { getParent, getRoot, setParentsCursorToMe } from '../util/parent';
 import type { UIParent, UIParentRoot, UISelectable } from '../interface/UIInterface';
 
@@ -52,6 +52,79 @@ export abstract class DguControl extends DguElement implements UISelectable {
 			if (pointerMoved(e)) maybeActivate();
 		});
 		this.addEventListener('touchstart', maybeActivate, { passive: true });
+	}
+
+	/** Start on down, clean up on abort. Call consume() when the hold wins over a short tap. */
+	pointerHold?: (target: HTMLElement, signal: AbortSignal, consume: () => void) => void;
+
+	private pendingPress?: AbortController;
+
+	disconnectedCallback(): void {
+		this.pendingPress?.abort();
+		super.disconnectedCallback();
+	}
+
+	/** Ordinary buttons fire on down. A hold or touch menu reserves the tap until release. */
+	protected bindPress(press: () => void): void {
+		const target = this.querySelector<HTMLElement>('.dgu-hit') ?? this;
+		target.addEventListener('click', (e) => {
+			// Keyboard, assistive technology and element.click() have no pointer down.
+			if (!e.detail && !e.pointerType && !fromTouch(e)) press();
+		});
+		target.addEventListener('pointerdown', (e) => {
+			if (e.button !== 0 || this.lock || this.unselectable || this.pendingPress) return;
+			const hold = this.pointerHold;
+			const menu =
+				e.pointerType === 'touch' &&
+				e.composedPath().some((node) => node instanceof DguElement && node.hasTouchMenu);
+			if (!hold && !menu) {
+				press();
+				return;
+			}
+			const pending = new AbortController();
+			this.pendingPress = pending;
+			const { signal } = pending;
+			signal.addEventListener('abort', () => {
+				this.pendingPress = undefined;
+			});
+			const cancel = () => pending.abort();
+			const end = (event: PointerEvent) => {
+				if (event.pointerId !== e.pointerId) return;
+				// Implicit touch capture prevents pointerleave when a finger slides off.
+				if (event.type === 'pointermove') {
+					const r = target.getBoundingClientRect();
+					if (
+						event.clientX < r.left ||
+						event.clientX > r.right ||
+						event.clientY < r.top ||
+						event.clientY > r.bottom
+					)
+						cancel();
+					return;
+				}
+				cancel();
+				if (event.type === 'pointerup') press();
+			};
+			for (const type of [
+				'pointermove',
+				'pointerup',
+				'pointercancel',
+				'pointerleave',
+				'lostpointercapture',
+			] as const) {
+				target.addEventListener(type, end, { signal });
+			}
+			window.addEventListener('blur', cancel, { signal });
+			if (menu)
+				this.addEventListener(
+					'contextmenu',
+					(event) => {
+						if (fromTouch(event)) cancel();
+					},
+					{ signal, capture: true }
+				);
+			hold?.(target, signal, cancel);
+		});
 	}
 
 	get active(): boolean {

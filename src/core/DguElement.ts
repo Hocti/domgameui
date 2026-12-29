@@ -1,3 +1,4 @@
+import { fromTouch } from './pointer';
 import { render, type TemplateResult } from 'lit-html';
 import type { Input, XY } from 'controlwrap';
 import { UIButtonOptional } from 'controlwrap';
@@ -66,6 +67,12 @@ export abstract class DguElement extends HTMLElement {
 	onContext: ContextAction = null;
 	/** When true, the gamepad `info` button also triggers {@link onContext}. */
 	contextByInfo: boolean = false;
+	/** Opt in only for a real menu. Touch never invokes the 'cancel' shorthand. */
+	contextByTouch = false;
+
+	get hasTouchMenu(): boolean {
+		return this.contextByTouch && typeof this.onContext === 'function';
+	}
 
 	/** Subclasses implement. Return null to opt out of DOM ownership (hand-build in connectedCallback). */
 	protected render(): TemplateResult | null {
@@ -110,6 +117,7 @@ export abstract class DguElement extends HTMLElement {
 	//context (right-click / gamepad `info`)===================================
 
 	private _onContextMenu = (e: MouseEvent): void => {
+		if (fromTouch(e) && !this.hasTouchMenu) return;
 		// No handler here: let it bubble to an ancestor that may have one; the native
 		// menu is suppressed globally by UIMaster regardless.
 		if (!this.onContext) return;

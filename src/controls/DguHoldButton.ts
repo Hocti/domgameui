@@ -64,28 +64,24 @@ export abstract class DguHoldButton extends DguButton {
 		super.connectedCallback();
 	}
 
+	private pointerHolding = false;
+
 	protected firstUpdated(): void {
-		const target = (this.querySelector('.dgu-hit') ?? this) as HTMLElement;
-		target.addEventListener('pointerdown', this.onPointerDown);
-		// Leaving the button, releasing anywhere, or the browser stealing the gesture all
-		// count as letting go — otherwise a bar could keep filling after the finger left.
-		target.addEventListener('pointerup', this.cancelHold);
-		target.addEventListener('pointercancel', this.cancelHold);
-		target.addEventListener('pointerleave', this.cancelHold);
-		// A plain click must NOT press: the whole point is that only a completed hold fires.
+		this.pointerHold = (_, signal) => {
+			this.pointerHolding = true;
+			signal.addEventListener('abort', () => {
+				this.pointerHolding = false;
+				this.cancelHold();
+			});
+			this.beginHold();
+		};
+		this.bindPress(() => {});
 	}
 
 	disconnectedCallback(): void {
 		this.cancelHold();
 		super.disconnectedCallback();
 	}
-
-	//holding==================================================================
-
-	private onPointerDown = (e: PointerEvent): void => {
-		if (e.pointerType === 'mouse' && e.button !== 0) return;
-		this.beginHold();
-	};
 
 	/** Start (or continue) a hold. Safe to call every frame — only the first call counts. */
 	protected beginHold(): void {
@@ -136,6 +132,7 @@ export abstract class DguHoldButton extends DguButton {
 
 	captureInput(ip: Input): boolean {
 		// Held `confirm` fills the bar; the first frame it is no longer held, the hold is off.
+		if (this.pointerHolding) return true;
 		if (pressing(ip, UIButton.confirm)) {
 			this.beginHold();
 			return true;

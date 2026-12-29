@@ -16,7 +16,8 @@ import { isDebug, debugLog } from './debug';
 import { setActiveComponentHost, type ActiveComponentHost } from './activeComponent';
 import { ensureBaseStyles } from './baseStyles';
 import { countPress } from './presses';
-import { recordPointer } from './pointer';
+import { DguElement } from './DguElement';
+import { filterTouchEvents, fromTouch, recordPointer } from './pointer';
 import { noteControllerInput, watchTouchOnly } from '../hud/touchOnly';
 import { revealCursorAround } from '../util/parent';
 import {
@@ -107,6 +108,10 @@ export class UIMaster extends EventTarget implements ActiveComponentHost {
 		ControlWrap.getInstance().addListener('changeLastInputIndex', this.changeInputType);
 		watchTouchOnly();
 
+		filterTouchEvents(root, (e) => {
+			if (this.disableContextMenu) e.preventDefault();
+			return e.composedPath().some(node => node instanceof DguElement && node.hasTouchMenu);
+		});
 		this.rootElement.addEventListener('mousedown', this.mouseChange.bind(this), true);
 		this.rootElement.addEventListener('mousemove', this.mouseChange.bind(this), true);
 		this.rootElement.addEventListener('contextmenu', this.onContextMenu.bind(this));
@@ -592,7 +597,7 @@ export class UIMaster extends EventTarget implements ActiveComponentHost {
 
 	private onContextMenu(e: MouseEvent): void {
 		if (this.disableContextMenu) e.preventDefault();
-		if (this.rightClickCancels) this.sendUITap(UIButtonOptional.cancel);
+		if (!fromTouch(e) && this.rightClickCancels) this.sendUITap(UIButtonOptional.cancel);
 	}
 
 	//================================================================

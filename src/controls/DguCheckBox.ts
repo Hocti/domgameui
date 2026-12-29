@@ -27,8 +27,7 @@ export abstract class DguCheckBox extends DguControl implements UIInput<boolean>
 	}
 
 	protected firstUpdated(): void {
-		const target = this.querySelector('.dgu-hit') ?? this;
-		target.addEventListener('click', () => {
+		this.bindPress(() => {
 			if (!this.lock && !this.unselectable) this.value = !this.value;
 		});
 	}
