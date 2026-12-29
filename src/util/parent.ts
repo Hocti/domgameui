@@ -8,6 +8,10 @@ import {
 	isUICursorRevealer,
 } from '../interface/UIInterface';
 
+export function isInInactiveTab(element: Element): boolean {
+	return element.closest('[data-dgu-tab-stash]') !== null;
+}
+
 export function getParent(self: HTMLElement): UIParent | undefined {
 	let p: HTMLElement | null = self.parentElement;
 	while (p) {
@@ -29,6 +33,7 @@ export function getRoot(self: HTMLElement): UIParentRoot | undefined {
 export function getUIChildren(obj: Element): UIChild[] {
 	const result: UIChild[] = [];
 	for (const child of Array.from(obj.children)) {
+		if (child.hasAttribute('data-dgu-tab-stash')) continue;
 		if (isUIChild(child)) result.push(child as unknown as UIChild);
 		else result.push(...getUIChildren(child));
 	}

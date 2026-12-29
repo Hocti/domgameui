@@ -19,7 +19,7 @@ import { countPress } from './presses';
 import { DguElement } from './DguElement';
 import { filterTouchEvents, fromTouch, recordPointer } from './pointer';
 import { noteControllerInput, watchTouchOnly } from '../hud/touchOnly';
-import { revealCursorAround } from '../util/parent';
+import { isInInactiveTab, revealCursorAround } from '../util/parent';
 import {
 	ParticipantRegistry,
 	PRIMARY,
@@ -403,7 +403,7 @@ export class UIMaster extends EventTarget implements ActiveComponentHost {
 		// A selection that has left the DOM is as dead as no selection at all: it has no parent
 		// left to bubble an unhandled press to, so every button would fall into the void. Drop
 		// it, and let the no-selection path below re-seat the cursor on the next press.
-		if (this._activeComponent && !this._activeComponent.isConnected) {
+		if (this._activeComponent && !this.ownsChild(this._activeComponent)) {
 			this.setActiveComponent(undefined);
 		}
 		if (this._activeComponent) return this.bubbleInput(this._activeComponent, ui);
@@ -429,7 +429,7 @@ export class UIMaster extends EventTarget implements ActiveComponentHost {
 
 	/** True when `child` is still in the DOM and belongs to the active screen/panel. */
 	private ownsChild(child: UIChild): boolean {
-		return child.isConnected && child.getRoot() === this.activeUI;
+		return child.isConnected && child.getRoot() === this.activeUI && !isInInactiveTab(child as unknown as Element);
 	}
 
 	private static isPress(ui: Input): boolean {
@@ -495,7 +495,7 @@ export class UIMaster extends EventTarget implements ActiveComponentHost {
 	private findScrollTarget(from: UIChild | undefined): UIScrollable | undefined {
 		// A cursor left over from the screen under a modal is not a target — same rule as
 		// `ownsChild` applies to the input routing.
-		let node = from && from.getRoot() === this.activeUI ? from : undefined;
+		let node = from && this.ownsChild(from) ? from : undefined;
 		for (let guard = 0; node && guard < 64; guard++) {
 			if (isUIScrollable(node) && node.canAnalogScroll()) return node;
 			const parent = node.getParent();
@@ -510,7 +510,7 @@ export class UIMaster extends EventTarget implements ActiveComponentHost {
 	private findScrollInCursorChain(): UIScrollable | undefined {
 		let node: UIChild | undefined = this.activeUI?.cursorChild;
 		let found: UIScrollable | undefined;
-		for (let guard = 0; node && guard < 64; guard++) {
+		for (let guard = 0; node && this.ownsChild(node) && guard < 64; guard++) {
 			if (isUIScrollable(node) && node.canAnalogScroll()) found = node; // deepest one wins
 			node = isUIParent(node) ? (node as unknown as UIParent).cursorChild : undefined;
 		}
@@ -901,10 +901,19 @@ export class UIMaster extends EventTarget implements ActiveComponentHost {
 	 */
 	public seatSelectionIfEmpty(root: unknown): void {
 		const ui = this.activeUI;
-		if (!ui || this._activeComponent) return;
+		if (!ui) return;
 		// Only the active screen's own subtree: a background screen re-rendering behind a modal
 		// is not a reason to move the cursor into it.
-		if (root !== ui && !(root instanceof Node && ui.contains(root))) return;
+		if (root !== ui && !(root instanceof Element && ui.contains(root) && !isInInactiveTab(root))) return;
+		if (this.participants.size > 1) {
+			for (const p of this.participants.local()) {
+				if (!this.cursorSlot(p.id).component) {
+					withParticipant(p.id, () => ui.findAndActiveFirstSelectable());
+				}
+			}
+			return;
+		}
+		if (this._activeComponent) return;
 		const found = ui.findAndActiveFirstSelectable();
 		if (found) this.setActiveComponent(found);
 	}
@@ -1009,6 +1018,7 @@ export class UIMaster extends EventTarget implements ActiveComponentHost {
 
 	public setActiveComponent(com?: UISelectable): boolean {
 		if (this.participants.size > 1) return this.setActiveComponentFor(currentParticipant(), com);
+		if (com && isInInactiveTab(com as unknown as Element)) return false;
 		if (this._activeComponent === com) return true;
 		// A detached element can only come from a cursor that outlived its DOM (a container
 		// whose cached children a parent's re-render invalidated). Refuse it *before* letting
@@ -1075,7 +1085,7 @@ export class UIMaster extends EventTarget implements ActiveComponentHost {
 	private routeUIInputFor(pid: ParticipantId, ui: Input): boolean {
 		if (UIMaster.isPress(ui)) countPress();
 		const c = this.cursorSlot(pid);
-		if (c.component && !c.component.isConnected) {
+		if (c.component && !this.ownsChild(c.component)) {
 			this.setActiveComponentFor(pid, undefined);
 		}
 		if (c.component) return this.bubbleInput(c.component, ui);
@@ -1093,6 +1103,7 @@ export class UIMaster extends EventTarget implements ActiveComponentHost {
 	private setActiveComponentFor(pid: ParticipantId, com?: UISelectable): boolean {
 		return withParticipant(pid, () => {
 			const c = this.cursorSlot(pid);
+			if (com && isInInactiveTab(com as unknown as Element)) return false;
 			if (c.component === com) return true;
 			if (com && com.isConnected === false) {
 				this.recoverActiveComponentFor(pid, `<${com.tagName.toLowerCase()}> is no longer in the DOM`);

@@ -3,7 +3,7 @@ import { DguElement } from '../core/DguElement';
 import { hasActiveComponentHost, requestActive } from '../core/activeComponent';
 import { currentParticipant, type ParticipantId } from '../core/participants';
 import { fromTouch, pointerMoved } from '../core/pointer';
-import { getParent, getRoot, setParentsCursorToMe } from '../util/parent';
+import { getParent, getRoot, isInInactiveTab, setParentsCursorToMe } from '../util/parent';
 import type { UIParent, UIParentRoot, UISelectable } from '../interface/UIInterface';
 
 /**
@@ -65,14 +65,17 @@ export abstract class DguControl extends DguElement implements UISelectable {
 	}
 
 	/** Ordinary buttons fire on down. A hold or touch menu reserves the tap until release. */
-	protected bindPress(press: () => void): void {
+	protected bindPress(onPress: () => void): void {
+		const press = () => {
+			if (!isInInactiveTab(this)) onPress();
+		};
 		const target = this.querySelector<HTMLElement>('.dgu-hit') ?? this;
 		target.addEventListener('click', (e) => {
 			// Keyboard, assistive technology and element.click() have no pointer down.
 			if (!e.detail && !e.pointerType && !fromTouch(e)) press();
 		});
 		target.addEventListener('pointerdown', (e) => {
-			if (e.button !== 0 || this.lock || this.unselectable || this.pendingPress) return;
+			if (e.button !== 0 || this.lock || this.unselectable || this.pendingPress || isInInactiveTab(this)) return;
 			const hold = this.pointerHold;
 			const menu =
 				e.pointerType === 'touch' &&
@@ -131,6 +134,7 @@ export abstract class DguControl extends DguElement implements UISelectable {
 		return this._activeBy.has(currentParticipant());
 	}
 	set active(v: boolean) {
+		if (v && isInInactiveTab(this)) return;
 		const pid = currentParticipant();
 		if (v && hasActiveComponentHost()) {
 			const ok = requestActive(this);

@@ -1,8 +1,10 @@
 import { html, type TemplateResult } from 'lit-html';
 import { Input, LR, L1R1 } from 'controlwrap';
 import { DguContainer } from './DguContainer';
-import { getUIChildren } from '../util/parent';
+import { getUIChildren, isInInactiveTab } from '../util/parent';
 import { isUIChild, UIChild } from '../interface/UIInterface';
+import { currentParticipant, withParticipant, type ParticipantId } from '../core/participants';
+import { releaseActive, seatSelectionIfEmpty } from '../core/activeComponent';
 import type { HintEntry } from '../hud/hintSource';
 
 export type TabSwitchType = 'shoulder' | 'arrow' | 'none';
@@ -46,7 +48,7 @@ export abstract class DguTabContainer extends DguContainer {
 	protected currentTabIndex: number = 0;
 	tabs: Element[] = [];
 	private _tabsCaptured = false;
-	private _selectFirstAfterSwitch = false;
+	private _selectFirstAfterSwitch?: ParticipantId;
 
 	connectedCallback(): void {
 		if (!this._tabsCaptured) {
@@ -77,7 +79,7 @@ export abstract class DguTabContainer extends DguContainer {
 		// is left pointing at the old tab's (now-detached) child, UIMaster clears the active
 		// component, and the *next* prev/next press is eaten by the "auto-select first on tap"
 		// fallback instead of switching — so a tab change appeared to need two presses.
-		this._selectFirstAfterSwitch = true;
+		this._selectFirstAfterSwitch = currentParticipant();
 		this.requestUpdate();
 	};
 	/** Which tab is showing (index into {@link tabs}). Change it with {@link switchTab}. */
@@ -88,18 +90,24 @@ export abstract class DguTabContainer extends DguContainer {
 	prevTab = (): void => this.switchTab(this.currentTabIndex - 1);
 
 	protected updated(): void {
+		for (const child of this.uiChildren) {
+			if (isInInactiveTab(child as unknown as Element)) releaseActive(child);
+		}
 		super.updated(); // renews children to the now-active tab + clears the stale cursor
-		if (this._selectFirstAfterSwitch) {
-			this._selectFirstAfterSwitch = false;
-			this.selectFirstOfActiveTab();
+		const pid = this._selectFirstAfterSwitch;
+		if (pid !== undefined) {
+			this._selectFirstAfterSwitch = undefined;
+			this.selectFirstOfActiveTab(pid, this.currentTabIndex);
+			seatSelectionIfEmpty(this);
 		}
 	}
 
 	/** Activate the first selectable of the freshly-switched tab (retry until its DOM settles). */
-	private selectFirstOfActiveTab(tries: number = 0): void {
+	private selectFirstOfActiveTab(pid: ParticipantId, tab: number, tries = 0): void {
+		if (!this.isConnected || isInInactiveTab(this) || tab !== this.currentTabIndex) return;
 		this.getChildren(true);
-		if (this.findAndActiveFirstSelectable()) return;
-		if (tries < 5) requestAnimationFrame(() => this.selectFirstOfActiveTab(tries + 1));
+		if (withParticipant(pid, () => this.findAndActiveFirstSelectable())) return;
+		if (tries < 5) requestAnimationFrame(() => this.selectFirstOfActiveTab(pid, tab, tries + 1));
 	}
 
 	/**
@@ -172,7 +180,7 @@ export abstract class DguTabContainer extends DguContainer {
 		// so they survive switches, and getChildren() keeps them out of cursor traversal.
 		return html`
 			${this.renderContainer({ currentTabIndex: this.currentTabIndex, prev, tabs, next, activeTab, total })}
-			<div data-dgu-tab-stash hidden aria-hidden="true">${inactiveTabs}</div>
+			<div data-dgu-tab-stash hidden inert aria-hidden="true">${inactiveTabs}</div>
 		`;
 	}
 }

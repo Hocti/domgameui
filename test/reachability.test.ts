@@ -1,9 +1,9 @@
 // auditReachability: rule 13 ("no element is an island") checked by pressing real buttons through
 // UIMaster, not by reading the DOM. Each fixture is a shape that either is or is not walkable on a
 // pad, and the audit must agree with what pressing the buttons by hand would show.
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { html } from 'lit-html';
-import { UDLR, type Input } from 'controlwrap';
+import { UDLR, type Input, type InputGroup } from 'controlwrap';
 import { DguScreen } from '../src/containers/DguScreen';
 import { DguListContainer } from '../src/containers/DguListContainer';
 import { DguHoriContainer } from '../src/containers/DguHoriContainer';
@@ -13,7 +13,7 @@ import { DguButton } from '../src/controls/DguButton';
 import { DguSelector } from '../src/controls/DguSelector';
 import { UIMaster } from '../src/core/UIMaster';
 import { register } from '../src/core/registry';
-import { PRIMARY } from '../src/core/participants';
+import { PRIMARY, withParticipant } from '../src/core/participants';
 import { auditReachability, formatReachability } from '../src/util/reachability';
 import type { UIChild } from '../src/interface/UIInterface';
 
@@ -223,6 +223,61 @@ describe('auditReachability', () => {
 		// Without the shoulder buttons the second tab is out of reach.
 		const flat = await auditReachability(screen, { buttons: ['up', 'down', 'left', 'right'] });
 		expect(names(flat.unreachable)).toEqual(['b1']);
+	});
+
+	it('moves both participants out of a stashed tab and blocks activation there', async () => {
+		const screen = await show([
+			'rc-screen',
+			{},
+			[
+				[
+					'rc-tabs',
+					{},
+					[
+						['rc-list', {}, [btn('old')]],
+						['rc-list', {}, [btn('new'), btn('next')]],
+					],
+				],
+				btn('outside'),
+			],
+		]);
+		const tabs = screen.querySelector('rc-tabs') as Tabs;
+		const old = screen.querySelector<Btn>('[name=old]')!;
+		const first = screen.querySelector<Btn>('[name=new]')!;
+		const next = screen.querySelector<Btn>('[name=next]')!;
+		const oldPress = vi.fn();
+		old.addEventListener('callback', oldPress);
+		uim.addParticipant({ id: PRIMARY, label: 'P0', color: '#f00', local: true, controllerIndex: 0 });
+		uim.addParticipant({ id: 'P1', label: 'P1', color: '#0f0', local: true, controllerIndex: 1 });
+		await settle();
+		expect(uim.componentOf('P1')).toBe(old);
+
+		tabs.switchTab(1);
+		await settle();
+		expect(old.closest('[inert]')).not.toBeNull();
+		expect(old.activeAny).toBe(false);
+		expect(uim.componentOf(PRIMARY)).toBe(first);
+		expect(uim.componentOf('P1')).toBe(first);
+		withParticipant('P1', () => (old.active = true));
+		old.click();
+		expect(old.activeAny).toBe(false);
+		expect(oldPress).not.toHaveBeenCalled();
+
+		const idle = { ui_tap: [], ui_pressing: [], ui_repeat: [] };
+		uim.frameUpdate({
+			ui: idle,
+			system: idle,
+			player: { 1: { ...idle, ui_tap: ['down'] } },
+		} as InputGroup);
+		expect(uim.componentOf('P1')).toBe(next);
+		expect(uim.componentOf(PRIMARY)).toBe(first);
+
+		const outside = screen.querySelector<Btn>('[name=outside]')!;
+		outside.active = true;
+		withParticipant('P1', () => tabs.switchTab(0));
+		await settle();
+		expect(uim.componentOf(PRIMARY)).toBe(outside);
+		expect(uim.componentOf('P1')).toBe(old);
 	});
 
 	it('a partition: each participant must reach what is theirs, and only that', async () => {

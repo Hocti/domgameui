@@ -12,7 +12,7 @@ import {
 import { DguElement } from '../core/DguElement';
 import { releaseActive, seatSelectionIfEmpty } from '../core/activeComponent';
 import { currentParticipant, withParticipant, type ParticipantId } from '../core/participants';
-import { getUIChildren, revealCursorAround } from '../util/parent';
+import { getUIChildren, isInInactiveTab, revealCursorAround } from '../util/parent';
 
 type CursorSlot = { child: UIChild | undefined; index: number };
 
@@ -170,7 +170,7 @@ export abstract class DguParent extends DguElement implements UIParent {
 	}
 
 	private findAndActiveIfSelectable(element: UIChild): UISelectable | undefined {
-		if (!element.isConnected) return undefined; // stale entry, see getNewCursor
+		if (!element.isConnected || isInInactiveTab(element as unknown as Element)) return undefined;
 		if (isUISelectable(element) && (element as UISelectable).unselectable === false) {
 			(element as UISelectable).active = true;
 			return element as UISelectable;
@@ -233,7 +233,8 @@ export abstract class DguParent extends DguElement implements UIParent {
 		// `!next.isConnected` = a leftover of a re-render this container never saw (see
 		// autoFindCursor). Never land on one: it can't be activated, so it would swallow the
 		// press instead of moving the cursor.
-		if (!next.isConnected || !nowSelectable(next)) return this.getNewCursor(add, newIndex);
+		if (!next.isConnected || isInInactiveTab(next as unknown as Element) || !nowSelectable(next))
+			return this.getNewCursor(add, newIndex);
 		return [true, newIndex];
 	}
 
